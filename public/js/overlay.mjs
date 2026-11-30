@@ -1,6 +1,10 @@
 import {SCENES, validateConfig} from './config-schema.mjs';
 import {timerReading, formatDuration} from './timers.mjs';
+import {MicWaterfall} from './mic-waterfall.mjs';
 const $ = id => document.getElementById(id), root = $('scene-root');
+const meter = new MicWaterfall($('mic-waterfall'));
+const desktop = new MicWaterfall($('desktop-waterfall'), 'DESKTOP AUDIO');
+const waterfalls = [meter, desktop];
 let state = null, name = 'starting', offset = 0, reportQueued = false, lastAudio = -Infinity;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 function setAudio(value) {
@@ -15,9 +19,11 @@ function assign(id, widget) { $(id).hidden = !widget.enabled; $(id).textContent 
 function apply(payload) {
   if (!SCENES.includes(payload.scene)) return;
   const config = validateConfig(payload.state.config);
+  const previous = state?.config.audio;
+  const endpointChanged = previous && (previous.url !== config.audio.url || name !== payload.scene);
   state = {...payload.state, config}; name = payload.scene; offset = Number.isFinite(payload.clockOffset) ? payload.clockOffset : 0;
   const s = config.scenes[name], l = s.layout;
-  root.dataset.scene = name; root.dataset.theme = s.theme;
+  root.dataset.scene = name; root.dataset.theme = s.theme; root.dataset.captionAnchor = l.preset;
   root.dataset.audioMotion = String(s.reactToAudio && config.audio.enabled);
   if (root.dataset.audioMotion !== 'true') resetAudio();
   const right = l.preset.endsWith('right'), center = l.preset === 'lower-center', upper = l.preset.startsWith('upper');
@@ -28,11 +34,20 @@ function apply(payload) {
   assign('scene-title', s.title); assign('scene-subtitle', s.subtitle); assign('scene-next-stream', s.nextStream); assign('scene-announcement', s.announcement); assign('scene-social', s.social);
   $('scene-timer').hidden = !s.timer.enabled; $('timer-label').textContent = s.timer.label; $('timer-label').hidden = !s.timer.label;
   $('scene-clock').hidden = !s.clock.enabled; $('scene-date').hidden = !s.date.enabled;
+  updateWaterfall(meter, s.micWaterfall && config.audio.enabled, endpointChanged || previous?.source !== config.audio.source);
+  updateWaterfall(desktop, s.desktopWaterfall && config.audio.enabled, endpointChanged || previous?.desktopSource !== config.audio.desktopSource);
   tick(); fit(); document.fonts.ready.then(report);
+}
+function updateWaterfall(waterfall, enabled, inputChanged) {
+  waterfall.canvas.hidden = !enabled;
+  if (!enabled || inputChanged) waterfall.reset(reduced.matches);
+  else waterfall.draw(reduced.matches);
 }
 function tick() {
   if (!state) return;
-  if (lastAudio !== -Infinity && performance.now() - lastAudio > 600) resetAudio();
+  const localNow = performance.now();
+  if (lastAudio !== -Infinity && localNow - lastAudio > 600) resetAudio();
+  for (const waterfall of waterfalls) if (waterfall.lastSample !== -Infinity && localNow - waterfall.lastSample > 600) waterfall.reset(reduced.matches);
   const now = Date.now() + offset, s = state.config.scenes[name], {locale, timeZone, hour12} = state.config.time;
   if (s.timer.enabled) { const reading = timerReading(state.timers[name], now); $('timer-value').textContent = reading.complete ? s.timer.completeText : formatDuration(s.timer.mode === 'elapsed' ? reading.elapsed : reading.remaining); }
   if (s.clock.enabled) $('scene-clock').textContent = new Intl.DateTimeFormat(locale, {timeZone, hour12, hour: '2-digit', minute: '2-digit', ...(s.clock.showSeconds ? {second: '2-digit'} : {})}).format(now);
@@ -45,7 +60,7 @@ function report() {
     reportQueued = false; const bounds = root.getBoundingClientRect(), scale = bounds.width / 1920, issues = [], rectangles = [];
     if(scale<=0){parent.postMessage({type:'layout-report',scene:name,issues:['Overlay has zero size; check custom CSS.'],rectangles},location.origin);return;}
     for (const el of root.querySelectorAll('.module')) {
-      if (el.hidden || !el.textContent.trim()) continue;
+      if (el.hidden || (el.tagName !== 'CANVAS' && !el.textContent.trim())) continue;
       const style=getComputedStyle(el);
       if(el.getClientRects().length===0||style.visibility==='hidden'||style.opacity==='0'){issues.push(el.id+' is enabled but hidden by custom CSS.');continue;}
       const r = el.getBoundingClientRect(), x = (r.left - bounds.left) / scale, y = (r.top - bounds.top) / scale, width = r.width / scale, height = r.height / scale;
@@ -62,10 +77,20 @@ function report() {
 }
 const message = event => {
   if (event.source !== parent || event.origin !== location.origin) return;
-  if (event.data?.type === 'render-audio') setAudio(event.data.value);
+  if (event.data?.type === 'render-audio') {
+    setAudio(event.data.value);
+    updateMeterSample(meter, event.data.meterFeatures);
+    updateMeterSample(desktop, event.data.desktopFeatures);
+  }
   if (event.data?.type === 'render-state') { try { apply(event.data); } catch {} }
 };
-reduced.addEventListener('change', resetAudio);
+function updateMeterSample(waterfall, features) {
+  if (waterfall.canvas.hidden) return;
+  if (features) waterfall.push(features, reduced.matches);
+  else if (waterfall.lastSample !== -Infinity) waterfall.reset(reduced.matches);
+}
+const changeMotion = () => { resetAudio(); for (const waterfall of waterfalls) waterfall.draw(reduced.matches); };
+reduced.addEventListener('change', changeMotion);
 addEventListener('message', message); addEventListener('resize', fit); fit();
 const timer = setInterval(tick, 250);
-addEventListener('pagehide', () => { clearInterval(timer); reduced.removeEventListener('change', resetAudio); removeEventListener('message', message); removeEventListener('resize', fit); }, {once: true});
+addEventListener('pagehide', () => { clearInterval(timer); for (const waterfall of waterfalls) waterfall.destroy(); reduced.removeEventListener('change', changeMotion); removeEventListener('message', message); removeEventListener('resize', fit); }, {once: true});

@@ -116,12 +116,40 @@ try {
     const saved=await (await fetch('/api/state')).json();if(saved.config.customCss!==''||saved.config.scenes.goodbye.clock.enabled||saved.config.scenes.starting.customCss!==''||saved.config.audio.url!=='ws://127.0.0.1:4455')throw new Error('Defaults were not applied across shared settings and scenes');
     return 'Load defaults supports cancel, clears all styles/modules in preview, and applies only on Save';
   }));
-  const beforeAudio = app.store.snapshot(); beforeAudio.config.audio = {enabled: true, url: endpoint, source: 'Music', strength: .65}; await app.store.update(beforeAudio.config, beforeAudio.revision);
+  const beforeAudio = app.store.snapshot(); beforeAudio.config.audio = {enabled: true, url: endpoint, source: 'Mic', desktopSource: 'mock-music', strength: .65}; await app.store.update(beforeAudio.config, beforeAudio.revision);
   reports.push(await run(async () => {
     const t = window.__test; t.$('tab-audio').click();
     await t.until(() => t.$('audio-status').textContent === 'LIVE OBS AUDIO' && t.$('audio-level').value > .05);
     if (document.querySelectorAll('#audio-inputs option').length < 2) throw new Error('Audio source discovery failed');
     return 'Server-side OBS v5 bridge receives simulated live meters';
+  }));
+  reports.push(await run(async () => {
+    const t = window.__test;
+    const field = document.querySelector('[data-path="scenes.$.micWaterfall"]');
+    const meter = (doc = t.overlay()) => doc.getElementById('mic-waterfall');
+    const raised = canvas => canvas.getContext('2d').getImageData(110, 70, 40, 44).data.some((value, i) => i % 4 === 3 && value > 100);
+    if (!meter().hidden || !meter(t.second()).hidden) throw new Error('Waterfall must be off by default');
+    field.checked = true; field.dispatchEvent(new Event('input'));
+    await t.until(() => !meter().hidden && raised(meter()));
+    if (!meter(t.second()).hidden) throw new Error('Draft waterfall leaked to saved output');
+    if (Number(t.overlay().getElementById('scene-root').style.getPropertyValue('--obs-level'))) throw new Error('Waterfall enabled title motion');
+    t.$('preview-motion').click(); await t.until(() => !raised(meter()));
+    t.$('preview-motion').click(); await t.until(() => raised(meter()));
+    t.$('save').click(); await t.until(() => t.$('save-state').textContent === 'All changes saved' && !meter(t.second()).hidden && raised(meter(t.second())));
+    const desktop = (doc = t.overlay()) => doc.getElementById('desktop-waterfall');
+    const desktopField = document.querySelector('[data-path="scenes.$.desktopWaterfall"]');
+    const desktopInput = document.querySelector('[data-path="audio.desktopSource"]');
+    desktopField.checked = true; desktopField.dispatchEvent(new Event('input'));
+    await t.until(() => !desktop().hidden && raised(desktop()));
+    if (!desktop(t.second()).hidden || meter().hidden) throw new Error('Waterfalls are not independently enabled');
+    desktopInput.value = 'Not in OBS'; desktopInput.dispatchEvent(new Event('input'));
+    await t.until(() => t.$('audio-input-hint').textContent.includes('Not in OBS'));
+    desktopInput.value = 'mock-music'; desktopInput.dispatchEvent(new Event('input'));
+    await t.until(() => !t.$('audio-input-hint').textContent);
+    t.$('save').click();
+    await t.until(() => t.$('save-state').textContent === 'All changes saved' && !desktop(t.second()).hidden && raised(desktop(t.second())));
+    if (meter(t.second()).hidden || desktop(t.second()).getBoundingClientRect().top < meter(t.second()).getBoundingClientRect().bottom) throw new Error('Both waterfalls must fit without overlapping');
+    return 'Independent mic and desktop waterfalls render live OBS ridges; preview pause, draft isolation and input checks work';
   }));
   reports.push(await run(async () => {
     const t = window.__test; t.$('tab-layout').click();

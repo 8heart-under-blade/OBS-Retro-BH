@@ -18,7 +18,12 @@ if(mask)for(let i=0;i<payload.length;i++)payload[i]^=mask[i%4];
 if(opcode===8){socket.end();return;}if(opcode!==1)continue;
 try{const message=JSON.parse(payload.toString());if(message.op!==1||message.d.eventSubscriptions!==65536||timer){socket.destroy();return;}
 socket.write(frame({op:2,d:{negotiatedRpcVersion:1}}));
-timer=setInterval(()=>{const level=.05+.2*(.5+.5*Math.sin(step++*.12));socket.write(frame({op:5,d:{eventType:'InputVolumeMeters',eventIntent:65536,eventData:{inputs:[{inputName:'Music',inputUuid:'mock-music',inputLevelsMul:[[level,level*1.3,level*1.4],[level*.9,level*1.2,level*1.5]]},{inputName:'Mic',inputLevelsMul:[[.01,.02,.03]]}]}}}));},50);
+// A repeated synthetic speech-like pattern with sharp attacks and a quiet gap.
+const syllables=[0,0,.12,.26,.075,.01,0,0,.30,.16,.06,0,0,0,0,0,0,0,0,0,0,0];
+timer=setInterval(()=>{
+const level=.05+.2*(.5+.5*Math.sin(step*.12)),mic=syllables[step++%syllables.length];
+socket.write(frame({op:5,d:{eventType:'InputVolumeMeters',eventIntent:65536,eventData:{inputs:[{inputName:'Music',inputUuid:'mock-music',inputLevelsMul:[[level,level*1.3,level*1.4],[level*.9,level*1.2,level*1.5]]},{inputName:'Mic',inputLevelsMul:[[mic,mic*2.3,mic*2.6]]}]}}}));
+},50);
 }catch{socket.destroy();return;}
 }});
 socket.on('close',()=>clearInterval(timer));socket.on('error',()=>clearInterval(timer));

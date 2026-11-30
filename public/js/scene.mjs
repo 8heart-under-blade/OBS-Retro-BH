@@ -13,8 +13,12 @@ let saved = null, draft = null, offset = 0, overlayReady = false, previewMotion 
 function sendOverlayAudio(value = null) {
   if (!overlayReady) return;
   const config = draft || saved?.config;
-  const active = config?.audio.enabled && config.scenes[name].reactToAudio && scene.options.motion;
-  overlay.contentWindow.postMessage({type: 'render-audio', value: active ? value : null}, location.origin);
+  const settings = config?.scenes[name], enabled = config?.audio.enabled;
+  overlay.contentWindow.postMessage({type: 'render-audio',
+    value: enabled && settings.reactToAudio && scene.options.motion ? value : null,
+    meterFeatures: enabled && settings.micWaterfall && previewMotion ? value?.waterfall ?? null : null,
+    desktopFeatures: enabled && settings.desktopWaterfall && previewMotion ? value?.desktopWaterfall ?? null : null
+  }, location.origin);
 }
 function post() {
   if (!saved || !overlayReady) return;
@@ -26,7 +30,8 @@ const connection = liveConnection({
   onState(state) { saved = state; offset = state.serverNow - Date.now(); post(); },
   onAudio(value) {
     audio.ingest(draft?.audio.enabled === false ? {level: 0, swell: 0, accent: 0} : value);
-    if ((draft || saved?.config)?.scenes[name].reactToAudio) sendOverlayAudio(value);
+    const settings = (draft || saved?.config)?.scenes[name];
+    if (settings?.reactToAudio || settings?.micWaterfall || settings?.desktopWaterfall) sendOverlayAudio(value);
   },
   onStatus(status) { if (status !== 'online') sendOverlayAudio(); }
 });

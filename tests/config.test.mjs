@@ -33,6 +33,19 @@ test('new presets accept opt-in audio motion and old imports remain static', () 
   }
   c.scenes.starting.reactToAudio = 'true'; assert.throws(() => validateConfig(c), ConfigError);
 });
+test('mic waterfall is opt-in per scene and legacy imports default to off', () => {
+  const c = defaultConfig(); delete c.scenes.starting.micWaterfall;
+  delete c.scenes.starting.desktopWaterfall; delete c.audio.desktopSource;
+  c.scenes.brb.micWaterfall = true; c.scenes.goodbye.desktopWaterfall = true;
+  const valid = validateConfig(c);
+  assert.equal(valid.scenes.starting.micWaterfall, false);
+  assert.equal(valid.scenes.brb.micWaterfall, true);
+  assert.equal(valid.scenes.goodbye.micWaterfall, false);
+  assert.equal(valid.scenes.starting.desktopWaterfall, false);
+  assert.equal(valid.scenes.goodbye.desktopWaterfall, true);
+  assert.equal(valid.audio.desktopSource, 'Desktop Audio');
+  c.scenes.brb.micWaterfall = 'true'; assert.throws(() => validateConfig(c), ConfigError);
+});
 test('unknown fields including passwords and prototype keys are rejected', () => {
   for (const edit of [c => c.audio.password = 'not-a-real-secret', c => c.scenes.starting.title.extra = true, c => Object.defineProperty(c, '__proto__', {value: {}, enumerable: true})]) { const c = defaultConfig(); edit(c); assert.throws(() => validateConfig(c), ConfigError); }
 });
