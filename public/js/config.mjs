@@ -4,7 +4,7 @@ import {liveConnection, LocalAPI} from './live.mjs';
 const $ = id => document.getElementById(id), api = new LocalAPI(), preview = $('scene-preview');
 let selected = 'starting', latest = null, draft = null, baseConfig = null, baseRevision = 0;
 let dirty = false, saving = false, conflict = false, sent = '', valid = false, clockOffset = 0;
-let previewMotion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+let previewMotion = true, audioInfo = null;
 const serialize = value => JSON.stringify(value), clone = value => structuredClone(value);
 const pathFor = path => path.replace('scenes.$.', 'scenes.' + selected + '.');
 function get(path) { return pathFor(path).split('.').reduce((value, key) => value?.[key], draft); }
@@ -31,6 +31,16 @@ function timerStatus() {
   $('timer-status').textContent = timer.status[0].toUpperCase() + timer.status.slice(1) + ' · ' + formatDuration(timer.mode === 'elapsed' ? r.elapsed : r.remaining);
   for (const button of document.querySelectorAll('[data-timer]')) button.disabled = dirty || saving || (button.dataset.timer === 'pause' && timer.status !== 'running') || (button.dataset.timer === 'resume' && timer.status !== 'paused');
 }
+function audioInputHint() {
+  const hint = $('audio-input-hint');
+  hint.textContent = '';
+  if (!draft?.audio.enabled || audioInfo?.status !== 'LIVE OBS AUDIO' || latest?.config.audio.url !== draft.audio.url) return;
+  const scene = draft.scenes[selected];
+  const names = new Set([...audioInfo.sources, ...(audioInfo.sourceUuids || [])]);
+  const inputs = [[scene.micWaterfall, draft.audio.source], [scene.desktopWaterfall, draft.audio.desktopSource.trim() || 'Desktop Audio']];
+  const missing = [...new Set(inputs.filter(([enabled, name]) => enabled && name && !names.has(name)).map(([, name]) => name))];
+  if (missing.length) hint.textContent = 'Not in the current OBS meters: ' + missing.join(', ') + '. Check the active OBS mixer and select the exact input name.';
+}
 function status() {
   $('save').disabled = !dirty || saving || conflict || !valid;
   $('load-defaults').disabled = !draft || saving;
@@ -38,9 +48,10 @@ function status() {
   $('audio-connect').disabled = dirty || saving || !draft?.audio.enabled;
   $('save-state').textContent = conflict ? 'Changed in another window — reload saved settings' : saving ? 'Saving to OBS…' : dirty ? 'Unsaved changes · preview only' : latest ? 'All changes saved' : 'Loading settings…';
   $('revision-label').textContent = latest ? 'Revision ' + latest.revision + ' · configuration shared across OBS outputs' : '';
-  timerStatus();
+  audioInputHint(); timerStatus();
 }
 function receive(state) {
+  state = {...state, config: validateConfig(state.config)};
   latest = state; clockOffset = state.serverNow - Date.now();
   if (!draft || !dirty) { draft = clone(state.config); baseConfig = clone(state.config); baseRevision = state.revision; conflict = false; hydrate(); }
   else if (serialize(state.config) === serialize(baseConfig)) baseRevision = state.revision;
@@ -57,7 +68,7 @@ function choose(name) {
   $('scene-name').textContent = {starting: 'Starting', brb: 'Intermission', goodbye: 'Goodbye'}[name];
   const url = location.origin + '/scene/' + name; $('obs-url').value = url; $('open-output').href = url;
   if (new URL(preview.src || location.href, location.href).pathname !== '/scene/' + name) preview.src = '/scene/' + name + '?preview=1';
-  hydrate(); timerStatus();
+  hydrate(); audioInputHint(); timerStatus();
 }
 async function save() {
   if (!draft || !dirty || saving || conflict || !check()) return;
@@ -108,7 +119,7 @@ $('load-defaults').onclick = () => {
 };
 $('reset-scene').onclick = () => { if (!draft) return; if (!confirm('Reset this scene in the preview? Save to apply it to OBS.')) return; draft.scenes[selected] = defaultConfig().scenes[selected]; hydrate(); edited(); };
 $('show-guides').onchange = () => { $('safe-guide').hidden = !$('show-guides').checked; };
-$('preview-motion').onclick = () => { if (matchMedia('(prefers-reduced-motion: reduce)').matches) { message('Preview motion follows your reduced-motion preference.'); return; } previewMotion = !previewMotion; $('preview-motion').textContent = previewMotion ? 'Pause preview' : 'Resume preview'; postPreview(); };
+$('preview-motion').onclick = () => { previewMotion = !previewMotion; $('preview-motion').textContent = previewMotion ? 'Pause preview' : 'Resume preview'; postPreview(); };
 $('preview-motion').textContent = previewMotion ? 'Pause preview' : 'Resume preview';
 $('copy-url').onclick = async () => { try { await navigator.clipboard.writeText($('obs-url').value); message('OBS URL copied. Unsaved settings remain in preview only.'); } catch { $('obs-url').select(); message('URL selected; copy it manually.'); } };
 $('export-config').onclick = () => {
@@ -146,7 +157,7 @@ const keyboard = event => { if ((event.ctrlKey || event.metaKey) && event.key.to
 addEventListener('keydown', keyboard);
 const leave = event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } }; addEventListener('beforeunload', leave);
 const connection = liveConnection({onState: receive, onAudio: audio => { $('audio-level').value = audio.level; }, onAudioInfo: info => {
-  $('audio-status').textContent = info.status;
+  audioInfo = info; $('audio-status').textContent = info.status; audioInputHint();
   $('audio-inputs').replaceChildren(...info.sources.map(name => { const option = document.createElement('option'); option.value = name; return option; }));
 }, onStatus: status => { $('connection-state').textContent = {online: 'Local server connected', offline: 'Reconnecting to local server…', invalid: 'Invalid state received'}[status]; $('connection-state').dataset.state = status; }});
 const timer = setInterval(timerStatus, 500);

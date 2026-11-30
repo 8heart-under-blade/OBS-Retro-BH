@@ -56,6 +56,8 @@ The server maintains **one read-only OBS WebSocket connection** for all outputs.
 
 Passwords entered there remain in server memory, not state files, exports, URLs or browser scene pages. They must be re-entered after server restart; alternatively provide the server's `OBS_PASSWORD` environment variable. Local `.env` files are ignored by Git but are not loaded automatically; Node's `--env-file` option may be used explicitly. Never expose an unauthenticated OBS socket or this studio to the LAN/internet.
 
+**Audio → Show mic wave / Show desktop audio wave** adds either or both ink-dot waterfalls to the selected scene. Pick the microphone and desktop audio inputs by their OBS mixer names or UUIDs, then click **Save to OBS**. The desktop input defaults to `Desktop Audio`; the mic selector also drives the existing artwork reactions. Both waves share the same OBS connection. New samples appear at the front; the older rows recede over about two seconds. Fast RMS, peak and transient envelopes drive each ridge; stereo balance (when present) shifts its center. The ridges soften and fade as they travel. This is not a frequency display. Preview pause clears the meter; reduced motion shows only the current raised ridge. Use `#audio-waterfalls` in custom CSS to reposition the pair, or `#mic-waterfall` and `#desktop-waterfall` to style each one.
+
 Sound responses use smoothed input loudness/peaks, **not FFT/frequency bands or BPM detection**. Rings breathe subtly, Jupiter's storm responds, the Sun/sunspots and oceans shimmer, and accretion particles brighten/speed up gently. Asteroid dust, aurora, stars and Moon details add restrained responses. No geometric solar flare loops. Reduced-motion preferences freeze artwork motion/reactions.
 
 ## Persistence & security

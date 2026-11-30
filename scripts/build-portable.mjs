@@ -37,6 +37,7 @@ const REQUIRED_SOURCES = [
   'public/js/config-schema.mjs',
   'public/js/config.mjs',
   'public/js/live.mjs',
+  'public/js/mic-waterfall.mjs',
   'public/js/overlay.mjs',
   'public/js/scene.mjs',
   'public/js/timers.mjs',

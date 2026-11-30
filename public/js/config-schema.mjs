@@ -15,13 +15,15 @@ const defaultsFor = (name, title, subtitle) => ({
   layout: {preset: name === 'brb' ? 'lower-left' : 'lower-center', titleSize: 64, titleWidth: name === 'brb' ? 700 : 1100, offsetX: 0, offsetY: 0},
   theme: 'meridian',
   reactToAudio: false,
+  micWaterfall: false,
+  desktopWaterfall: false,
   customCss: ''
 });
 export function defaultConfig() {
   return {
     schemaVersion: 1,
     time: {locale: 'en-US', timeZone: 'UTC', hour12: false},
-    audio: {enabled: true, url: 'ws://127.0.0.1:4455', source: '', strength: .65},
+    audio: {enabled: true, url: 'ws://127.0.0.1:4455', source: '', desktopSource: 'Desktop Audio', strength: .65},
     appearance: {ink: '#d9dac0', muted: '#a0a58e'},
     customCss: '',
     scenes: {
@@ -65,7 +67,8 @@ export function validateConfig(config) {
   const timeZone=normalizeTimeZone(config.time.timeZone);
   try { new Intl.DateTimeFormat(config.time.locale, {timeZone}).format(); }
   catch { fail('time.locale', 'invalid locale'); }
-  object(config.audio, ['enabled', 'url', 'source', 'strength'], 'audio');
+  object(config.audio, ['enabled', 'url', 'source', 'strength'], 'audio', ['desktopSource']);
+  if (Object.hasOwn(config.audio, 'desktopSource')) text(config.audio.desktopSource, 200, 'audio.desktopSource');
   bool(config.audio.enabled, 'audio.enabled'); text(config.audio.url, 200, 'audio.url'); text(config.audio.source, 200, 'audio.source'); number(config.audio.strength, 0, 1, 'audio.strength');
   let url; try { url = new URL(config.audio.url); } catch { fail('audio.url', 'invalid WebSocket URL'); }
   if (!['ws:', 'wss:'].includes(url.protocol) || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) || url.username || url.password || url.search || url.hash || !['', '/'].includes(url.pathname))
@@ -76,8 +79,8 @@ export function validateConfig(config) {
   object(config.scenes, SCENES, 'scenes');
   for (const name of SCENES) {
     const s = config.scenes[name], path = 'scenes.' + name;
-    object(s, ['title', 'subtitle', 'timer', 'clock', 'date', 'announcement', 'social', 'nextStream', 'layout', 'theme', 'customCss'], path, ['reactToAudio']);
-    if (Object.hasOwn(s, 'reactToAudio')) bool(s.reactToAudio, path + '.reactToAudio');
+    object(s, ['title', 'subtitle', 'timer', 'clock', 'date', 'announcement', 'social', 'nextStream', 'layout', 'theme', 'customCss'], path, ['reactToAudio', 'micWaterfall', 'desktopWaterfall']);
+    for (const key of ['reactToAudio', 'micWaterfall', 'desktopWaterfall']) if (Object.hasOwn(s, key)) bool(s[key], path + '.' + key);
     widget(s.title, 160, path + '.title'); widget(s.subtitle, 320, path + '.subtitle');
     for (const key of ['announcement', 'social', 'nextStream']) widget(s[key], 320, path + '.' + key);
     object(s.timer, ['enabled', 'mode', 'durationSeconds', 'label', 'completeText'], path + '.timer');
@@ -94,6 +97,11 @@ export function validateConfig(config) {
     choice(s.theme, ['meridian', 'plate', 'transit', 'ephemeris', 'contact-sheet'], path + '.theme'); text(s.customCss, 32768, path + '.customCss');
   }
   const normalized=structuredClone(config);normalized.time.timeZone=timeZone;
-  for (const scene of SCENES) normalized.scenes[scene].reactToAudio ??= false;
+  normalized.audio.desktopSource ??= 'Desktop Audio';
+  for (const scene of SCENES) {
+    normalized.scenes[scene].reactToAudio ??= false;
+    normalized.scenes[scene].micWaterfall ??= false;
+    normalized.scenes[scene].desktopWaterfall ??= false;
+  }
   return normalized;
 }

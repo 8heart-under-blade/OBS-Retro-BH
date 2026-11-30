@@ -19,4 +19,7 @@
   [data-theme=ephemeris][data-audio-motion=true] #scene-mark::before{transform:scaleX(calc(1 + var(--obs-swell,0) * .25))}
   [data-theme=contact-sheet][data-audio-motion=true] #scene-mark::before{transform:translateY(calc(var(--obs-accent,0) * -4px))}
 }
+#audio-waterfalls{position:absolute;left:104px;top:76px;display:flex;flex-direction:column;gap:20px}
+#audio-waterfalls canvas{width:340px;height:172px}
+[data-caption-anchor="upper-left"] #audio-waterfalls{top:auto;bottom:86px}
 [hidden]{display:none!important}
