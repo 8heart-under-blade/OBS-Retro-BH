@@ -37,6 +37,43 @@ test('SSE immediately provides state, then delivers saved changes to connected o
   const r = await fetch(base + '/api/config', {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-Config-Token': writeToken}, body: JSON.stringify({revision: state.revision, config: state.config})}); assert.equal(r.status, 200);
   const event = decoder.decode((await reader.read()).value); assert.match(event, /Live update/); assert.match(event, /"revision":1/); abort.abort();
 });
+test('large CSS and subsequent edits arrive over the same event stream', {timeout:10000}, async t => {
+  const {base} = await fixture(t), controller = new AbortController();
+  t.after(()=>controller.abort());
+  const stream = await fetch(base+'/api/events',{signal:controller.signal});
+  const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  async function readState() {
+    for (;;) {
+      const split = buffer.indexOf('\n\n');
+      if (split !== -1) {
+        const event = buffer.slice(0,split); buffer = buffer.slice(split+2);
+        if (event.startsWith('event: state\n')) return JSON.parse(event.split('data: ')[1]);
+      } else {
+        const {done,value} = await reader.read();
+        assert.equal(done,false); buffer += value;
+      }
+    }
+  }
+  let state = await readState();
+  const {writeToken} = await (await fetch(base+'/api/session')).json();
+  const headers = {'Content-Type':'application/json','X-Config-Token':writeToken};
+  const save = instanceId => fetch(base+'/api/config',{method:'PUT',headers,
+    body:JSON.stringify({revision:state.revision,instanceId,config:state.config})});
+  assert.equal((await save('previous-server')).status,409);
+  for (const length of [25000,5]) {
+    const css='/*'+'x'.repeat(length)+'*/';
+    for (const scene of Object.values(state.config.scenes)) scene.customCss=css;
+    const response = await save(state.instanceId);
+    assert.equal(response.status,200);
+    const result = await response.json();
+    state = await readState();
+    assert.equal(state.revision,result.revision);
+    assert.equal(state.config.scenes.goodbye.customCss,css);
+  }
+  controller.abort();
+});
+
 test('audio authentication is write-protected and never enters exported state', async t => {
   const {base, bridge} = await fixture(t);
   const unauthorized = await fetch(base + '/api/audio/connect', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:'session-test'})});assert.equal(unauthorized.status,403);

@@ -8,11 +8,15 @@ const directory = await mkdtemp(path.join(os.tmpdir(), 'retro-browser-'));
 let app, chrome, mock, socket, failed = false;
 const stateFile = path.join(directory, 'state.json');
 const seed = await new ConfigStore(stateFile).init(); const initial = seed.snapshot(); initial.config.audio.enabled = false; await seed.update(initial.config, initial.revision);
-const timeout = setTimeout(() => { console.error('Browser test timed out'); failed = true; chrome?.kill(); mock?.kill(); process.exitCode = 1; }, 90000);
+const timeout = setTimeout(() => { console.error('Browser test timed out'); failed = true; chrome?.kill(); mock?.kill(); process.exitCode = 1; }, 120000);
 const reports = [];
+const benchmark = process.argv.includes('--benchmark-brb');
 try {
-  mock = spawn(process.execPath, ['scratch/poc/mock-obs.cjs'], {stdio: ['ignore', 'pipe', 'pipe']});
-  const endpoint = await new Promise((resolve, reject) => { mock.stdout.once('data', d => resolve(String(d).trim())); mock.on('error', reject); });
+  let endpoint;
+  if (!benchmark) {
+    mock = spawn(process.execPath, ['scratch/poc/mock-obs.cjs'], {stdio: ['ignore', 'pipe', 'pipe']});
+    endpoint = await new Promise((resolve, reject) => { mock.stdout.once('data', d => resolve(String(d).trim())); mock.on('error', reject); });
+  }
   app = await createApp({stateFile}); await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve)); const base = 'http://127.0.0.1:' + app.server.address().port;
   const candidates = [process.env.CHROME_BIN, 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].filter(Boolean);
   const binary = candidates.find(existsSync); if (!binary) throw new Error('Chrome not found; set CHROME_BIN');
@@ -22,8 +26,38 @@ try {
   let serial = 0; const pending = new Map(), exceptions = [];
   socket.onmessage = event => { const m = JSON.parse(event.data); if (m.method === 'Runtime.exceptionThrown') exceptions.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); if (pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); if (m.error) p.reject(new Error(m.error.message)); else p.resolve(m.result); } };
   const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => { const id = ++serial; pending.set(id, {resolve, reject}); socket.send(JSON.stringify({id, method, params, sessionId})); });
-  const {targetId} = await send('Target.createTarget', {url: base + '/config'}); const {sessionId} = await send('Target.attachToTarget', {targetId, flatten: true}); await send('Runtime.enable', {}, sessionId);
+  const {targetId} = await send('Target.createTarget', {url:'about:blank'});
+  const {sessionId} = await send('Target.attachToTarget', {targetId, flatten:true});
+  await send('Runtime.enable', {}, sessionId);
+  await send('Page.enable', {}, sessionId);
   const run = async fn => { const r = await send('Runtime.evaluate', {expression: '(' + fn.toString() + ')()', awaitPromise: true, returnByValue: true}, sessionId); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
+  if (benchmark) {
+    await send('Emulation.setDeviceMetricsOverride', {width:1920,height:1080,deviceScaleFactor:1,mobile:false}, sessionId);
+  }
+  // Don't evaluate in the temporary about:blank context during navigation.
+  const loaded = new Promise(resolve => {
+    function onLoad(event) {
+      const m = JSON.parse(event.data);
+      if (m.sessionId !== sessionId || m.method !== 'Page.loadEventFired') return;
+      socket.removeEventListener('message', onLoad);
+      resolve();
+    }
+    socket.addEventListener('message', onLoad);
+  });
+  const navigation = await send('Page.navigate', {url:base+(benchmark?'/scene/brb':'/config')}, sessionId);
+  if (navigation.errorText) throw new Error(navigation.errorText);
+  await loaded;
+  if (benchmark) {
+    const result = await run(measureBlackHole);
+    if (exceptions.length) throw new Error(exceptions.join('\n'));
+    console.log('BRB · headless Chrome · GPU disabled · steady state', result);
+  } else await testStudio({run,send,sessionId,endpoint,exceptions});
+  await send('Target.closeTarget', {targetId});
+} catch (error) { failed = true; console.error('FAIL: ' + error.stack); }
+finally { clearTimeout(timeout); socket?.close(); chrome?.kill(); mock?.kill(); if (app) await app.close(); try { await rm(directory, {recursive: true, force: true, maxRetries: 5, retryDelay: 200}); } catch {} }
+if (failed) process.exitCode = 1;
+
+async function testStudio({run,send,sessionId,endpoint,exceptions}) {
   reports.push(await run(async () => {
     const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
     const until = async check => { for (let i = 0; i < 120; i++) { try { if (await check()) return; } catch {} await wait(75); } throw new Error('Condition timed out'); };
@@ -88,6 +122,24 @@ try {
       await t.until(() => t.overlay()?.getElementById('scene-root')?.dataset.scene === name);
       await t.until(() => { const c = t.preview().getElementById('artwork'), data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let bright = 0; for (let i = 0; i < data.length; i += 4) if (data[i] > 60) bright++; return bright > 1000; });
       if (t.preview().querySelector('button,nav,header,footer,dialog')) throw new Error('Output chrome on ' + name);
+      const scientific = document.querySelector('[data-path="scenes.$.design.blackHoleScientific"]');
+      if (t.$('black-hole-options').hidden !== (name !== 'brb')) throw new Error('Scientific display visibility');
+      if (name === 'brb') {
+        t.$('tab-art').click();
+        const canvas=t.preview().getElementById('artwork');
+        t.$('preview-motion').click(); await t.wait(250);
+        const pixels=()=>canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+        const before=pixels();
+        scientific.click();
+        await t.until(()=>pixels().some((v,i)=>Math.abs(v-before[i])>40));
+        if ((await (await fetch('/api/state')).json()).config.scenes.brb.design.blackHoleScientific)
+          throw new Error('Scientific display leaked outside preview');
+        t.$('save').click(); await t.until(()=>t.$('save-state').textContent==='All changes saved');
+        if (!(await (await fetch('/api/state')).json()).config.scenes.brb.design.blackHoleScientific)
+          throw new Error('Scientific display did not persist');
+        if(canvas!==t.preview().getElementById('artwork')) throw new Error('Black hole canvas was replaced');
+        t.$('preview-motion').click();t.$('tab-content').click();
+      }
     }
     const clock = document.querySelector('[data-path="scenes.$.clock.enabled"]'); clock.checked = true; clock.dispatchEvent(new Event('input'));
     const date = document.querySelector('[data-path="scenes.$.date.enabled"]'); date.checked = true; date.dispatchEvent(new Event('input'));
@@ -100,7 +152,7 @@ try {
     t.$('tab-layout').click(); const offset = document.querySelector('[data-path="scenes.$.layout.offsetX"]'); offset.value = '-1700'; offset.dispatchEvent(new Event('input'));
     await t.until(() => t.$('layout-warnings').textContent.includes('safe margin')); offset.value = '0'; offset.dispatchEvent(new Event('input'));
     t.$('save').click(); await t.until(() => t.$('save-state').textContent === 'All changes saved');
-    return 'BRB/Goodbye artwork loads; clock/date, validation and overflow warnings work';
+    return 'BRB scientific projection previews and saves; Goodbye, clocks, validation and overflow checks work';
   }));
   reports.push(await run(async()=>{
     const t=window.__test,original=window.confirm,before=await (await fetch('/api/state')).json();
@@ -172,6 +224,45 @@ try {
     await t.until(() => t.second().getElementById('scene-root').dataset.theme === 'contact-sheet' && Number(t.second().getElementById('scene-root').style.getPropertyValue('--obs-level')) > 0);
     return 'All three new presets render; OBS meter drives opt-in title motion, and preview pause stops it';
   }));
+  reports.push(await run(async () => {
+    const t=window.__test;
+    const field = key => document.querySelector('[data-path="scenes.$.design.'+key+'"]');
+    const pick = (key,value) => { field(key).value=value; field(key).dispatchEvent(new Event('input')); };
+    const root = () => t.overlay().getElementById('scene-root');
+    const bg = () => t.preview().getElementById('artwork').getContext('2d').getImageData(0,0,1,1).data[0];
+    t.$('tab-content').click();
+    t.$('tab-content').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));
+    if(document.activeElement!==t.$('tab-layout'))throw Error('Tab keyboard navigation failed');
+    t.$('tab-art').click();
+    document.querySelector('[data-palette=paper]').click();
+    await t.until(()=>bg()>200);
+    t.$('compare').click();await t.until(()=>bg()<30);
+    t.$('compare').click();await t.until(()=>bg()>200);
+    t.$('undo').click();await t.until(()=>bg()<30);
+    t.$('redo').click();await t.until(()=>bg()>200);
+    t.$('library').click();document.querySelector('#editions button:nth-child(2)').click();
+    await t.until(()=>root().dataset.theme==='atlas');
+    if(t.second().getElementById('scene-root').dataset.theme==='atlas')throw Error('Library changed live output');
+    t.$('tab-composition').click();t.$('move-mode').click();
+    t.$('drag-caption').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',shiftKey:true}));
+    if(document.querySelector('[data-path="scenes.$.layout.offsetX"]').value!=='10')throw Error('Caption nudge failed');
+    t.$('move-mode').click();
+    pick('quality','static');pick('placement','caption');
+    await t.until(()=>t.overlay().getElementById('audio-waterfalls').parentElement.id==='captions');
+    for(const style of field('wave').options){pick('wave',style.value);await t.wait(90);}
+    for(const option of field('artwork').options){
+      pick('artwork',option.value);
+      await t.wait(130);
+    }
+    pick('intro','sweep');
+    await t.until(()=>t.preview().querySelectorAll('canvas').length===2);
+    t.$('preview-motion').click();
+    await t.until(()=>t.preview().querySelectorAll('canvas').length===1);
+    t.$('preview-motion').click();
+    const confirmBefore=window.confirm;window.confirm=()=>true;t.$('revert').click();window.confirm=confirmBefore;
+    await t.until(()=>t.$('save-state').textContent==='All changes saved'&&root().dataset.theme==='contact-sheet');
+    return 'Design editions, draft comparison, undo/redo, keyboard placement, artwork and entrance cancellation work';
+  }));
   const priorClient = app.bridge.client;
   const afterAudio = app.store.snapshot(); afterAudio.config.scenes.goodbye.title.text = 'Until the next orbit.'; await app.store.update(afterAudio.config, afterAudio.revision);
   if (app.bridge.client !== priorClient) throw new Error('Text save unnecessarily reconnected OBS');
@@ -180,9 +271,36 @@ try {
   const reset = app.store.snapshot(); const {defaultConfig} = await import('../public/js/config-schema.mjs'); const clean = defaultConfig(); clean.audio.enabled = false; await app.store.update(clean, reset.revision);
   await run(async () => { document.querySelector('[data-scene=starting]').click(); document.getElementById('tab-content').click(); await window.__test.until(() => window.__test.overlay()?.getElementById('scene-title')?.textContent === 'Starting soon.'); await window.__test.wait(400); const doc=window.__test.overlay(),r=doc.getElementById('scene-title').getBoundingClientRect();if(r.left<0||r.top<0||r.right>doc.defaultView.innerWidth||r.bottom>doc.defaultView.innerHeight)throw new Error('Default title is not visually inside the output: '+JSON.stringify({rect:r.toJSON(),width:doc.defaultView.innerWidth,height:doc.defaultView.innerHeight,transform:doc.getElementById('scene-root').style.transform})); });
   await mkdir('.local/browser-results', {recursive: true}); const shot = await send('Page.captureScreenshot', {format: 'png', captureBeyondViewport: false}, sessionId); await writeFile('.local/browser-results/studio.png', Buffer.from(shot.data, 'base64'));
-  await send('Target.closeTarget', {targetId});
   for (const report of reports) console.log('PASS: ' + report);
   console.log('PASS: no browser exceptions; state excludes credentials; text saves preserve the OBS connection');
-} catch (error) { failed = true; console.error('FAIL: ' + error.stack); }
-finally { clearTimeout(timeout); socket?.close(); chrome?.kill(); mock?.kill(); if (app) await app.close(); try { await rm(directory, {recursive: true, force: true, maxRetries: 5, retryDelay: 200}); } catch {} }
-if (failed) process.exitCode = 1;
+}
+
+// Executed in the test tab only. Measure actual draw cadence separately from
+// CPU render time. This is a diagnostic, not a machine-specific CI threshold.
+async function measureBlackHole() {
+  const wait = ms => new Promise(resolve=>setTimeout(resolve,ms));
+  const deadline = performance.now()+20000;
+  while(!window.CelestialInk && performance.now()<deadline) await wait(25);
+  const proto = CelestialInk.Scene.prototype, original = proto.blackhole;
+  const times = [], durations = [];
+  let size;
+  proto.blackhole = function(...args) {
+    const start = performance.now();
+    original.apply(this,args);
+    if (!this.map) return;
+    times.push(start);
+    durations.push(performance.now()-start);
+    size = [this.w,this.h];
+  };
+  try {
+    while(times.length<8 && performance.now()<deadline) await wait(50);
+    if (times.length<8 || size[0]!==1920 || size[1]!==1080) throw new Error('Full HD BRB did not start');
+    times.length=0; durations.length=0;
+    await wait(10000);
+    if (times.length<2) throw new Error('BRB stopped drawing');
+    durations.sort((a,b)=>a-b);
+    const percentile = q => Number(durations[Math.floor(durations.length*q)].toFixed(2));
+    return {size, frames:times.length, fps:Number((1000*(times.length-1)/(times.at(-1)-times[0])).toFixed(2)),
+      medianRenderMs:percentile(.5), p95RenderMs:percentile(.95)};
+  } finally { proto.blackhole=original; }
+}

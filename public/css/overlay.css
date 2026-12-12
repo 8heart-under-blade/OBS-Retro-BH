@@ -22,4 +22,24 @@
 #audio-waterfalls{position:absolute;left:104px;top:76px;display:flex;flex-direction:column;gap:20px}
 #audio-waterfalls canvas{width:340px;height:172px}
 [data-caption-anchor="upper-left"] #audio-waterfalls{top:auto;bottom:86px}
+/* Printed editions. Layout rules precede user styles in the overlay document. */
+#scene-subtitle{font-size:27px}
+#scene-announcement,#scene-next-stream{font-size:24px}
+#scene-social{font-size:20px}
+[data-theme=atlas] #scene-title,[data-theme=folio] #scene-title{font-family:Spectral,Georgia,serif;letter-spacing:-.035em}
+[data-theme=atlas] #scene-mark::before{width:126px;height:4px;border-block:1px solid currentColor}
+[data-theme=atlas] #scene-subtitle{font-family:Spectral,Georgia,serif;letter-spacing:.025em}
+[data-theme=observatory] #scene-title{font-weight:450;letter-spacing:.105em;text-transform:uppercase}
+[data-theme=observatory] #scene-subtitle,[data-theme=observatory] #timer-label{text-transform:uppercase;letter-spacing:.18em;font-size:21px}
+[data-theme=observatory] #scene-mark::before{width:88px;height:10px;background:linear-gradient(currentColor,currentColor) center/100% 1px no-repeat,repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 11px)}
+[data-theme=eclipse] #scene-title{font-weight:280;letter-spacing:.075em;line-height:1.2}
+[data-theme=eclipse] #scene-subtitle{font-weight:300;letter-spacing:.1em}
+[data-theme=folio] #captions{border-inline-start:2px solid var(--muted);padding-inline-start:32px;text-align:left;gap:18px}
+[data-theme=folio] #scene-subtitle{font-size:24px;letter-spacing:.05em}
+#captions #module-rail,#captions #audio-waterfalls{position:static;width:auto;text-align:inherit}
+#captions #module-rail{margin-top:8px}
+#captions #timer-value{font-size:48px}
+#audio-waterfalls[data-placement=horizontal],#captions #audio-waterfalls{flex-direction:row}
+#captions #audio-waterfalls{justify-content:var(--align)}
+#audio-waterfalls canvas{width:calc(340px * var(--wave-size,1));height:calc(172px * var(--wave-size,1));flex:none;color:var(--ink)}
 [hidden]{display:none!important}

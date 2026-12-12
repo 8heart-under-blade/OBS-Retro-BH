@@ -131,28 +131,44 @@ export class MicWaterfall {
     while (this.rows.length && now - this.rows[0].time >= HISTORY_MS) this.rows.shift();
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.fillStyle = this.color;
+    ctx.strokeStyle = this.color;
+    const {wave, labels, perspective, density} = this.design;
     ctx.globalAlpha = .18;
-    ctx.fill(this.ground);
-    // Each captured profile moves independently of the 20 Hz OBS sample clock.
+    if (wave === 'waterfall' && perspective === 1) ctx.fill(this.ground);
     const rows = this.reducedMotion ? (this.latest ? [this.latest] : []) : this.rows;
-    for (const {ridge, time, seed} of rows) {
-      const depth = this.reducedMotion ? 0 : Math.max(0, now - time) / HISTORY_MS;
-      const scale = 1 - depth * .23, fade = (1 - depth) ** .8;
-      const spread = depth * .25;
-      ctx.globalAlpha = .88 * fade;
+    const resolution = Math.max(12, Math.round(COLUMNS*density));
+    const line = ['trace','topo','interference'].includes(wave);
+    for (const {ridge,time,seed} of rows) {
+      const depth = this.reducedMotion ? 0 : Math.max(0,now-time)/HISTORY_MS;
+      const recession = depth*perspective;
+      const scale = 1-recession*.23, fade = (1-depth)**.8;
+      ctx.globalAlpha = (line ? .54 : .88)*fade;
       ctx.beginPath();
-      for (let col = 0; col < COLUMNS; col++) {
+      for (let step = 0; step < resolution; step++) {
+        const u = step/(resolution-1), col = Math.round(u*(COLUMNS-1));
         const center = ridge[col];
-        const nearby = (ridge[Math.max(0, col - 1)] + ridge[Math.min(COLUMNS - 1, col + 1)]) / 2;
-        const lift = (center + (nearby - center) * spread) * fade;
-        if (lift < .025) continue;
-        const speck = grain(seed, col);
-        const x = 12 + depth * 116 + (col / (COLUMNS - 1) * 242 + (speck - .5) * 2) * scale;
-        const y = 146 - depth * 56 - lift * 115 * scale + (speck - .5) * 1.8;
-        dot(ctx, x, y, (.58 + speck * .52 + lift * .75) * scale);
+        const nearby = (ridge[Math.max(0,col-1)]+ridge[Math.min(COLUMNS-1,col+1)])/2;
+        const lift = (center+(nearby-center)*depth*.25)*fade;
+        const speck = grain(seed,step);
+        const x = 12+recession*116+(u*242+speck-.5)*scale;
+        const y = 146-recession*56-lift*115*scale+(speck-.5)*1.8;
+        if (wave === 'topo') {
+          if (step === 0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+        } else if (wave === 'orbit') {
+          const a = u*Math.PI*2, r = 22+recession*37+lift*18;
+          dot(ctx,170+Math.cos(a)*r*1.9,80+Math.sin(a)*r,.7+speck*.5);
+        } else if (wave === 'trace' || wave === 'interference') {
+          const phase = u*32+seed*.001;
+          const h = wave === 'trace' ? Math.sin(phase) : Math.sin(phase)*Math.cos(phase*.39);
+          const yy = 82+lift*64*h-recession*14;
+          if (step === 0) ctx.moveTo(10,yy); else ctx.lineTo(10+u*320,yy);
+        } else if (wave === 'dust') {
+          if (lift > .025) dot(ctx,16+u*304,80+(speck-.5)*lift*145,.65+lift);
+        } else if (lift >= .025) dot(ctx,x,y,(.58+speck*.52+lift*.75)*scale);
       }
-      ctx.fill();
+      if (line) ctx.stroke(); else ctx.fill();
     }
+    if (!labels) return;
     ctx.globalAlpha = .82;
     ctx.font = '12px monospace';
     ctx.fillText(this.label + (this.reducedMotion ? ' / LEVEL' : ' / LEVEL HISTORY'), 12, 168);

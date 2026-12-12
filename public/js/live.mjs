@@ -1,9 +1,13 @@
 export function liveConnection({onState = () => {}, onAudio = () => {}, onAudioInfo = () => {}, onStatus = () => {}} = {}) {
-  let revision = -1; const controller = new AbortController();
-  const receive = state => { if (state.revision < revision) return; revision = state.revision; onState(state); };
-  fetch('/api/state', {signal: controller.signal}).then(r => { if (!r.ok) throw new Error('State unavailable'); return r.json(); }).then(receive).catch(error => { if (error.name !== 'AbortError') onStatus('offline'); });
+  let revision = -1, instanceId, streamed = false;
+  const controller = new AbortController();
+  const receive = state => {
+    if (controller.signal.aborted || (state.instanceId === instanceId && state.revision < revision)) return;
+    instanceId = state.instanceId; revision = state.revision; onState(state);
+  };
+  fetch('/api/state', {signal: controller.signal}).then(r => { if (!r.ok) throw new Error('State unavailable'); return r.json(); }).then(state => { if (!streamed) receive(state); }).catch(error => { if (!streamed && error.name !== 'AbortError') onStatus('offline'); });
   const events = new EventSource('/api/events');
-  events.addEventListener('state', event => { try { receive(JSON.parse(event.data)); } catch { onStatus('invalid'); } });
+  events.addEventListener('state', event => { try { const state = JSON.parse(event.data); streamed = true; receive(state); } catch { onStatus('invalid'); } });
   events.addEventListener('audio', event => { try { onAudio(JSON.parse(event.data)); } catch {} });
   events.addEventListener('audio-info', event => { try { onAudioInfo(JSON.parse(event.data)); } catch {} });
   events.onopen = () => onStatus('online'); events.onerror = () => onStatus('offline');

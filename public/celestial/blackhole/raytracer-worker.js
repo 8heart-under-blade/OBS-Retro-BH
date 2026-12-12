@@ -1,5 +1,5 @@
 'use strict';
-importScripts('physics.js?v=4');
+importScripts('physics.js?v=5');
 let generation = 0;
 self.onmessage = event => {
   const task = event.data;
@@ -10,6 +10,9 @@ self.onmessage = event => {
   const flux = new Float32Array(width * height);
   const radius = new Float32Array(width * height);
   const azimuth = new Float32Array(width * height);
+  const order = new Int8Array(width * height).fill(-1);
+  const tangentX = new Float32Array(width * height);
+  const tangentY = new Float32Array(width * height);
   let row = 0;
   function chunk() {
     if (current !== generation) return;
@@ -24,11 +27,16 @@ self.onmessage = event => {
           flux[index] = hit.flux;
           radius[index] = hit.radius;
           azimuth[index] = hit.azimuth;
+          order[index] = hit.order;
+          // Normalized screen displacement per radian of disk azimuth.
+          tangentX[index] = hit.dxDazimuth * scale / width;
+          tangentY[index] = -hit.dyDazimuth * scale / height;
         }
       }
     }
     if (row < height) setTimeout(chunk, 0);
-    else self.postMessage({ id, width, height, flux, radius, azimuth }, [flux.buffer, radius.buffer, azimuth.buffer]);
+    else self.postMessage({ id, width, height, flux, radius, azimuth, order, tangentX, tangentY },
+      [flux.buffer, radius.buffer, azimuth.buffer, order.buffer, tangentX.buffer, tangentY.buffer]);
   }
   chunk();
 };

@@ -9,6 +9,7 @@ export class AudioBridge extends EventEmitter {
     this.values = {level: 0, swell: 0, accent: 0};
     if (enabled) {
       this.interval = setInterval(() => {
+        if (!this.config?.enabled) return;
         const now = performance.now() / 1000;
         this.values = {...this.meter.step(.05, now), waterfall: this.meter.waterfallStep(.05, now), desktopWaterfall: this.desktopMeter.waterfallStep(.05, now)};
         this.emit('audio', this.values);

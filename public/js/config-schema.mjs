@@ -1,3 +1,4 @@
+import {defaultDesign, palettes, themes, options, ranges} from './design.mjs';
 export const SCENES = ['starting', 'brb', 'goodbye'];
 export const CANVAS = Object.freeze({width: 1920, height: 1080});
 export class ConfigError extends Error {
@@ -14,6 +15,7 @@ const defaultsFor = (name, title, subtitle) => ({
   nextStream: {enabled: false, text: ''},
   layout: {preset: name === 'brb' ? 'lower-left' : 'lower-center', titleSize: 64, titleWidth: name === 'brb' ? 700 : 1100, offsetX: 0, offsetY: 0},
   theme: 'meridian',
+  design: defaultDesign(),
   reactToAudio: false,
   micWaterfall: false,
   desktopWaterfall: false,
@@ -24,7 +26,7 @@ export function defaultConfig() {
     schemaVersion: 1,
     time: {locale: 'en-US', timeZone: 'UTC', hour12: false},
     audio: {enabled: true, url: 'ws://127.0.0.1:4455', source: '', desktopSource: 'Desktop Audio', strength: .65},
-    appearance: {ink: '#d9dac0', muted: '#a0a58e'},
+    appearance: {palette: 'ivory', ink: '#d9dac0', muted: '#a0a58e'},
     customCss: '',
     scenes: {
       starting: defaultsFor('starting', 'Starting soon.', 'A new orbit begins.'),
@@ -73,13 +75,24 @@ export function validateConfig(config) {
   let url; try { url = new URL(config.audio.url); } catch { fail('audio.url', 'invalid WebSocket URL'); }
   if (!['ws:', 'wss:'].includes(url.protocol) || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) || url.username || url.password || url.search || url.hash || !['', '/'].includes(url.pathname))
     fail('audio.url', 'use a loopback ws:// or wss:// endpoint without credentials, query or path');
-  object(config.appearance, ['ink', 'muted'], 'appearance');
+  object(config.appearance, ['ink', 'muted'], 'appearance', ['palette']);
+  if (Object.hasOwn(config.appearance, 'palette')) choice(config.appearance.palette, Object.keys(palettes), 'appearance.palette');
   for (const key of ['ink', 'muted']) if (!/^#[0-9a-f]{6}$/i.test(config.appearance[key])) fail('appearance.' + key, 'expected a six-digit hex color');
   text(config.customCss, 32768, 'customCss');
   object(config.scenes, SCENES, 'scenes');
   for (const name of SCENES) {
     const s = config.scenes[name], path = 'scenes.' + name;
-    object(s, ['title', 'subtitle', 'timer', 'clock', 'date', 'announcement', 'social', 'nextStream', 'layout', 'theme', 'customCss'], path, ['reactToAudio', 'micWaterfall', 'desktopWaterfall']);
+    object(s, ['title', 'subtitle', 'timer', 'clock', 'date', 'announcement', 'social', 'nextStream', 'layout', 'theme', 'customCss'], path, ['reactToAudio', 'micWaterfall', 'desktopWaterfall', 'design']);
+    if (Object.hasOwn(s, 'design')) {
+      const defaults = defaultDesign();
+      object(s.design, [], path + '.design', Object.keys(defaults));
+      for (const [key, value] of Object.entries(s.design)) {
+        const field = path + '.design.' + key;
+        if (options[key]) choice(value, Object.keys(options[key]), field);
+        else if (ranges[key]) number(value, ...ranges[key], field);
+        else bool(value, field);
+      }
+    }
     for (const key of ['reactToAudio', 'micWaterfall', 'desktopWaterfall']) if (Object.hasOwn(s, key)) bool(s[key], path + '.' + key);
     widget(s.title, 160, path + '.title'); widget(s.subtitle, 320, path + '.subtitle');
     for (const key of ['announcement', 'social', 'nextStream']) widget(s[key], 320, path + '.' + key);
@@ -94,11 +107,14 @@ export function validateConfig(config) {
     choice(s.layout.preset, ['lower-center', 'lower-left', 'lower-right', 'upper-left', 'upper-right'], path + '.layout.preset');
     number(s.layout.titleSize, 24, 160, path + '.layout.titleSize'); number(s.layout.titleWidth, 240, 1728, path + '.layout.titleWidth');
     number(s.layout.offsetX, -1728, 1728, path + '.layout.offsetX'); number(s.layout.offsetY, -972, 972, path + '.layout.offsetY');
-    choice(s.theme, ['meridian', 'plate', 'transit', 'ephemeris', 'contact-sheet'], path + '.theme'); text(s.customCss, 32768, path + '.customCss');
+    choice(s.theme, Object.keys(themes), path + '.theme'); text(s.customCss, 32768, path + '.customCss');
   }
   const normalized=structuredClone(config);normalized.time.timeZone=timeZone;
   normalized.audio.desktopSource ??= 'Desktop Audio';
+  normalized.appearance.palette ??= 'ivory';
   for (const scene of SCENES) {
+    const s = normalized.scenes[scene];
+    s.design = s.design ? {...defaultDesign(), ...s.design} : {...defaultDesign(), enhanced:false, labels:true};
     normalized.scenes[scene].reactToAudio ??= false;
     normalized.scenes[scene].micWaterfall ??= false;
     normalized.scenes[scene].desktopWaterfall ??= false;

@@ -23,6 +23,18 @@
     const u4 = u + h * v3;
     const v4 = v + h * a3;
     const a4 = 3 * u4 * u4 - u4;
+    // Differentiate the same RK4 stages w.r.t. impact parameter b. For
+    // q = ∂u/∂b, q'' = (6u - 1)q. No neighboring rays (possibly a different
+    // image of the disk) are needed to find the local orbital tangent.
+    if (s.length === 4) {
+      const q = s[2], p = s[3];
+      const k1 = (6*u - 1)*q;
+      const p2 = p + h*k1/2, k2 = (6*u2 - 1)*(q + h*p/2);
+      const p3 = p + h*k2/2, k3 = (6*u3 - 1)*(q + h*p2/2);
+      const p4 = p + h*k3, k4 = (6*u4 - 1)*(q + h*p3);
+      s[2] = q + h*(p + 2*p2 + 2*p3 + p4)/6;
+      s[3] = p + h*(k1 + 2*k2 + 2*k3 + k4)/6;
+    }
     s[0] = u + h * (v + 2 * v2 + 2 * v3 + v4) / 6;
     s[1] = v + h * (a1 + 2 * a2 + 2 * a3 + a4) / 6;
   }
@@ -54,7 +66,7 @@
       const diskY = y / cosI;
       const r = Math.hypot(x, diskY);
       return r >= INNER_RADIUS && r <= OUTER_RADIUS
-        ? { radius: r, azimuth: Math.atan2(diskY, x), shift: 1,
+        ? { radius: r, azimuth: Math.atan2(diskY, x), shift: 1, dxDazimuth: -diskY, dyDazimuth: x*cosI,
           flux: Math.pow(6 / r, 3) * (1 - Math.sqrt(6 / r)) / .0566528 * edgeFade(r), order: 0 }
         : null;
     }
@@ -63,7 +75,7 @@
     // Consecutive intersections with the equatorial disk are exactly π apart.
     let target = Math.atan2(-cosI, screenZ);
     if (target <= 0) target += Math.PI;
-    const s = [0, 1 / b];
+    const s = [0, 1 / b, 0, -1 / (b*b)];
     let phi = 0;
     for (let order = 0; order < 4; order++, target += Math.PI) {
       while (phi < target - 1e-10) {
@@ -76,7 +88,20 @@
       if (r >= INNER_RADIUS && r <= OUTER_RADIUS) {
         const diskX = x / b * Math.sin(phi);
         const diskY = -sinI * Math.cos(phi) + y / b * cosI * Math.sin(phi);
-        return diskHit(r, Math.atan2(diskY, diskX), x, sinI, order);
+        const hit = diskHit(r, Math.atan2(diskY, diskX), x, sinI, order);
+        // Differentiate along a circular orbit at fixed emission radius.
+        // For disk azimuth α, dφ/dα = sin(i) x/b and the image polar angle
+        // changes at cos(i)/sin²φ. The ray's own φ includes its winding order.
+        const sinPhi = Math.sin(phi);
+        if (Math.abs(s[2]) < 1e-12 || Math.abs(sinPhi) < 1e-9) {
+          hit.dxDazimuth = hit.dyDazimuth = 0; // unresolved singular projection
+        } else {
+          const db = -s[1] * (sinI*x/b) / s[2];
+          const turn = cosI / (sinPhi*sinPhi);
+          hit.dxDazimuth = x/b*db - y*turn;
+          hit.dyDazimuth = y/b*db + x*turn;
+        }
+        return hit;
       }
     }
     return null;
