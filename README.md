@@ -46,11 +46,28 @@ The original POC remains in `scratch/poc/`, independently runnable on port 8088.
 4. **Load defaults** in the left sidebar restores all scenes and shared settings (including custom CSS and audio) in the preview after confirmation. It does not change live OBS until you Save. The Layout tab also has a per-scene reset.
 5. **Save to OBS** broadcasts the saved configuration to all open outputs without replacing their artwork canvas. Text, layout, timer and CSS changes leave the OBS audio connection in place. Changing the audio endpoint or turning OBS audio on or off can reopen or close that connection.
 
-Typography defaults to **Meridian / Jost**, with **Plate / Spectral** as an editorial alternative. Transit adds a thin orbital mark, Ephemeris a serif title with a measuring rule, and Contact Sheet bold type with film marks. **Layout → React to OBS audio** lets a scene's title and design marks respond to the selected OBS input. It's off by default and respects reduced motion and preview pause. Both fonts and their SIL OFL licenses are bundled locally. Layout presets, size, width, offsets and text colors are configurable. Long text wraps; warnings do not automatically hide or shrink content.
+Typography defaults to **Meridian / Jost**, with **Plate / Spectral** as an editorial alternative. Transit adds a thin orbital mark, Ephemeris a serif title with a measuring rule, and Contact Sheet bold type with film marks. **Type → React to OBS audio** lets a scene's title and design marks respond to the selected OBS input. It's off by default and respects reduced motion and preview pause. Both fonts and their SIL OFL licenses are bundled locally. Layout presets, size, width, offsets and text colors are configurable. Long text wraps; warnings do not automatically hide or shrink content.
 
 The timer buttons use **saved settings**. Start/restart, pause, resume and reset are shared across outputs. Absolute deadlines persist across page refreshes and server restarts. Editing visual styles preserves active timers; changing a timer's duration/mode resets that timer on Save. Countdown completion changes its displayed message; it does not switch OBS scenes.
 
 Clock/date support configurable IANA time zones and locales. For the Philippines use **Asia/Manila**. Friendly entries such as **Manila**, **Philippines Manila**, and **UTC+8** are also accepted and saved as standard identifiers. Whole-hour UTC/GMT offsets are supported; use an IANA zone for fractional offsets. Next-stream/announcement/social fields are text, not an automatic scheduling service.
+
+## Celestial studio
+
+- **Preset library** → Meridian, Atlas or Observatory applies a coordinated print, palette and typographic treatment to all three scenes. Text, CSS, timers and OBS connection settings stay intact. You can also name a full draft snapshot, rename it, or load and save it under another name. **Preview previous save** restores the configuration from before the last successful studio save in this browser. Snapshots and this backup live in local browser storage for the current origin, not the portable data folder. They include text, audio source names and CSS, but not passwords, tokens or running timer state. Clear site data to remove them. Export JSON for durable backups.
+- **Artwork** → choose a shared ink and paper palette, then customize the scene's subject, print, grain, texture, lighting and motion. The three original subjects plus Lunar eclipse, Saturn, Binary stars, Deep space, Solar eclipse and Voyager are available on any of the three existing URLs. Changing a palette resets the two shared text inks; adjust them afterwards under **Type**. Saved projects without design settings retain the original composition and visible meter labels.
+- **Type** → choose from nine type treatments. **Layout** → dock the timer below the caption or right-align it, move the caption block with the mouse (Alt bypasses snapping to the original offsets), or focus its dashed outline and nudge with arrow keys (Shift for ten pixels). Copy type and layout across scenes if desired. Custom CSS can override these controls.
+- **Audio** → choose a waveform treatment, placement, gain, perspective, size, labels and density. Enable a wave or type reaction and use **Simulate sound in preview** to audition without OBS. Simulation is never sent to live outputs. **Artwork → Audio response** controls the illustration independently.
+- **Compare** switches between your draft and saved scene. Undo/Redo stores up to 50 draft steps in memory. Zoom, fullscreen, guides, drag outlines, demo audio and preview pause are studio-only. **Stream readiness** summarizes the current preview, connection and timer, not actual OBS rendering or encoding performance.
+- Motion profiles target 15, 30 or 60 fps or hold the illustration still. Actual frame rate depends on hardware and browser source settings. Entrances play on source load, not every save; **Replay** auditions them in the studio. Formation stages the solar system; Homecoming eases the artwork and audio to stillness over twelve seconds. These are in-source effects, not OBS stingers or scene switches. Reduced motion suppresses entrances. Live timers continue while artwork is still.
+
+Older builds do not understand the new design fields. Back up state before downgrading.
+
+### Black hole motion
+
+The disk and its lensed images share one rotation law. The lower crescent now moves **left to right** for the default camera, as predicted by tracing the same orbit through the underside image. Grains fade at image boundaries instead of transferring between images.
+
+With Black hole selected (including Intermission's original subject), **Artwork → Scientific display** removes the extra horizontal stretch, decorative highlights, added density pattern and audio modulation from the illustration. The speed slider remains a playback control. Text and audio meters are independent. This is a non-spinning, thin-disk illustration, not a gas simulation. See [model, limits and verification](docs/BLACK-HOLE.md).
 
 ## Custom CSS / AI styling
 
@@ -84,9 +101,12 @@ This is a local desktop tool—not an internet-hosted multi-user service. `PORT`
 npm test             # production unit and integration tests
 npm run test:poc     # retained POC regression suite
 npm run test:browser # real headless Chrome end-to-end checks
+npm run test:browser -- --benchmark-brb # 10 s at 1920×1080, default 30 fps, no GPU
 ```
 
 Set `CHROME_BIN` if Chrome is not in a standard installation path. The browser suite uses temporary settings and a simulated loopback OBS server, never a real OBS instance. It verifies draft isolation, live updates, renderer preservation, CSS isolation, both bundled fonts, settings export/import, conflicting edits, synchronized timer pause/resume/reload, clock/date validation, overflow warnings, scene/asset rendering and the server-side audio bridge. It saves an ignored diagnostic screenshot under `.local/browser-results/`.
+
+The BRB benchmark measures the black hole's steady-state draw cadence and median/95th-percentile render cost after the ray map loads. Compare runs on the same machine with other workloads closed. At 30 fps a frame has 33.3 ms for rendering **and** other work. This is not a measurement of OBS encoder performance.
 
 Real OBS/CEF, encoding-time performance, perceptual audio intensity and longer streaming sessions still need review on the target machine.
 

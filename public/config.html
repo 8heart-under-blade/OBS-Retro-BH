@@ -1,34 +1,243 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OBS Retro-BH — Studio</title><link rel="stylesheet" href="/css/config.css"></head><body>
-<header class="app-header"><div class="brand"><span class="brand-mark" aria-hidden="true">◌</span><div><strong>OBS RETRO-BH</strong><small>CELESTIAL SCENE STUDIO</small></div></div><div class="header-state"><span id="connection-state">Connecting</span><span class="format">1920 × 1080</span></div></header>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OBS Retro-BH — Celestial Studio</title>
+<link rel="stylesheet" href="/css/config.css">
+</head>
+<body>
+<header class="app-header">
+  <div class="brand"><svg viewBox="0 0 48 48" width="38" height="38" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="24" cy="24" r="14"/><ellipse cx="24" cy="24" rx="23" ry="6" transform="rotate(-28 24 24)"/><circle cx="24" cy="24" r="10" stroke-dasharray="1 3"/><circle cx="39" cy="11" r="2" fill="currentColor"/></svg><strong>OBS RETRO-BH</strong><span>Celestial studio</span></div>
+  <div class="header-state"><span id="connection-state">Connecting</span><span class="format">1920 × 1080</span></div>
+</header>
 <div class="studio">
-<aside class="scene-nav"><p class="section-label">YOUR SCENES</p><nav aria-label="Scenes"><button data-scene="starting" class="scene-link"><span>01</span><strong>Starting</strong><small>Solar system</small></button><button data-scene="brb" class="scene-link"><span>02</span><strong>Intermission</strong><small>Black hole</small></button><button data-scene="goodbye" class="scene-link"><span>03</span><strong>Goodbye</strong><small>Earth & Moon</small></button></nav><div class="nav-bottom"><p>Ink, light<br>and a little space.</p><button id="export-config" class="quiet">Export settings</button><button id="import-config" class="quiet">Import settings</button><button id="load-defaults" class="quiet" title="Restore all scenes and shared settings in the preview">Load defaults</button><input id="import-file" type="file" accept=".json,application/json" hidden></div></aside>
-<main class="workspace"><div class="workspace-header"><div><p class="section-label">LIVE COMPOSITION</p><h1 id="scene-name">Starting</h1></div><a id="open-output" class="button" href="/scene/starting" target="_blank" rel="noopener">Open output ↗</a></div>
-<div class="preview-shell"><div class="preview" id="preview"><iframe id="scene-preview" title="Full HD scene preview"></iframe><div class="safe-guide" id="safe-guide" hidden aria-hidden="true"></div></div></div>
-<div class="preview-tools"><label><input type="checkbox" id="show-guides"> Safe-area guide</label><button id="preview-motion" class="quiet">Pause preview</button><span>Draft changes appear here first</span></div>
-<section class="source-card"><div><p class="section-label">OBS BROWSER SOURCE</p><p>Set width 1920 and height 1080. Output contains no controls.</p></div><div class="source-url"><input id="obs-url" readonly aria-label="OBS scene URL"><button id="copy-url">Copy URL</button></div></section>
-<section class="warnings" aria-live="polite"><p class="section-label">COMPOSITION CHECK</p><ul id="layout-warnings"><li>Waiting for preview…</li></ul></section>
-<div id="message" class="message" role="status" aria-live="polite"></div>
+<aside class="scene-nav">
+  <p class="section-label">Scenes</p>
+  <nav aria-label="Scenes">
+    <button data-scene="starting" class="scene-link"><canvas width="336" height="156" aria-hidden="true"></canvas><span>01</span><strong>Starting</strong><i aria-label="Modified" hidden></i></button>
+    <button data-scene="brb" class="scene-link"><canvas width="336" height="156" aria-hidden="true"></canvas><span>02</span><strong>Intermission</strong><i aria-label="Modified" hidden></i></button>
+    <button data-scene="goodbye" class="scene-link"><canvas width="336" height="156" aria-hidden="true"></canvas><span>03</span><strong>Goodbye</strong><i aria-label="Modified" hidden></i></button>
+  </nav>
+  <div class="nav-bottom">
+    <button id="library">Preset library <span>↗</span></button>
+    <button id="export-config" class="quiet">Export settings</button>
+<button id="import-config" class="quiet">Import settings</button>
+<button id="load-defaults" class="quiet" title="Restore all scenes and shared settings in the preview">Load defaults</button><input id="import-file" type="file" accept=".json,application/json" hidden>
+  </div>
+</aside>
+<main class="workspace">
+  <div class="workspace-header">
+    <div>
+<p id="subject" class="section-label">Solar system</p><h1 id="scene-name">Starting</h1></div>
+    <div class="controls">
+<button id="undo" disabled>↶ Undo</button>
+<button id="redo" disabled>↷ Redo</button></div>
+  </div>
+  <div id="stage">
+    <div class="preview-shell"><div class="preview" id="preview">
+      <div id="zoom-layer">
+        <iframe id="scene-preview" title="Full HD scene preview"></iframe>
+        <div id="safe-guide" hidden aria-hidden="true"></div>
+        <div id="drag-caption" hidden title="Drag to move the caption. Use arrow keys to nudge." tabindex="0" role="group" aria-label="Move caption"></div>
+      </div>
+      <span id="view-badge" hidden>Saved</span>
+    </div></div>
+    <div class="preview-tools">
+      <button id="preview-motion">Pause preview</button>
+      <button id="replay" title="Replay entrance">Replay</button>
+      <button id="compare" aria-pressed="false">Compare</button>
+      <label><input type="checkbox" id="show-guides"> Guides</label>
+      <select id="zoom" aria-label="Preview zoom"><option value="1">Fit</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option></select>
+      <button id="fullscreen" title="Fullscreen preview" aria-label="Fullscreen preview">⛶</button>
+    </div>
+  </div>
+  <div id="message" class="message" role="status"></div>
+  <section class="source-card">
+    <div class="source-heading">
+<p class="section-label">OBS browser source</p><a id="open-output" href="/scene/starting" target="_blank" rel="noopener">Open output ↗</a></div>
+    <div class="source-url"><input id="obs-url" readonly aria-label="OBS scene URL">
+<button id="copy-url">Copy URL</button></div>
+  </section>
+  <details class="preflight"><summary>Stream readiness <span id="preview-rate"></span></summary>
+    <ul id="checklist"></ul>
+    <p class="hint">Checks this preview and the saved audio connection, not OBS encoder load or other scenes.</p>
+  </details>
+  <section class="warnings" aria-live="polite">
+<p class="section-label">Composition check</p><ul id="layout-warnings"><li>Waiting for preview…</li></ul></section>
 </main>
-<aside class="inspector" aria-label="Scene configuration"><div class="inspector-title"><p class="section-label">MAKE IT YOURS</p><h2>Scene settings</h2></div>
-<div class="tabs" role="tablist" aria-label="Settings categories"><button role="tab" id="tab-content" data-tab="content" aria-controls="panel-content">Content</button><button role="tab" id="tab-layout" data-tab="layout" aria-controls="panel-layout">Layout</button><button role="tab" id="tab-css" data-tab="css" aria-controls="panel-css">CSS</button><button role="tab" id="tab-audio" data-tab="audio" aria-controls="panel-audio">Audio</button></div>
+<aside class="inspector" aria-label="Scene configuration">
+  <div class="tabs" role="tablist" aria-label="Settings categories">
+    <button role="tab" id="tab-content" data-tab="content" aria-controls="panel-content">Content</button>
+    <button role="tab" id="tab-layout" data-tab="layout" aria-controls="panel-layout">Type</button>
+    <button role="tab" id="tab-composition" data-tab="composition" aria-controls="panel-composition">Layout</button>
+    <button role="tab" id="tab-art" data-tab="art" aria-controls="panel-art">Artwork</button>
+    <button role="tab" id="tab-audio" data-tab="audio" aria-controls="panel-audio">Audio</button>
+    <button role="tab" id="tab-css" data-tab="css" aria-controls="panel-css">CSS</button>
+  </div>
 <div class="panel" id="panel-content" role="tabpanel" aria-labelledby="tab-content">
-<fieldset><legend>Caption</legend><label class="toggle"><input type="checkbox" data-path="scenes.$.title.enabled">Title</label><label>Title text<textarea data-path="scenes.$.title.text" rows="2" maxlength="160"></textarea></label><label class="toggle"><input type="checkbox" data-path="scenes.$.subtitle.enabled">Subtitle</label><label>Subtitle text<textarea data-path="scenes.$.subtitle.text" rows="2" maxlength="320"></textarea></label></fieldset>
-<fieldset><legend>Timer</legend><label class="toggle"><input type="checkbox" data-path="scenes.$.timer.enabled">Show timer</label><label>Mode<select data-path="scenes.$.timer.mode"><option value="countdown">Countdown</option><option value="elapsed">Elapsed break time</option></select></label><label>Countdown duration (seconds)<input type="number" min="1" max="86400" step="1" data-path="scenes.$.timer.durationSeconds"></label><label>Label<input data-path="scenes.$.timer.label" maxlength="100"></label><label>When countdown finishes<input data-path="scenes.$.timer.completeText" maxlength="160"></label><div class="timer-actions"><button data-timer="start">Start / restart</button><button data-timer="pause">Pause</button><button data-timer="resume">Resume</button><button data-timer="reset">Reset</button></div><p id="timer-status" class="hint"></p><p class="hint">Timer controls operate on saved settings. Changing its mode or duration resets that scene's timer when saved.</p></fieldset>
-<details><summary>Clock & date</summary><label class="toggle"><input type="checkbox" data-path="scenes.$.clock.enabled">Show clock</label><label class="toggle"><input type="checkbox" data-path="scenes.$.clock.showSeconds">Include seconds</label><label class="toggle"><input type="checkbox" data-path="scenes.$.date.enabled">Show date</label><label>Date style<select data-path="scenes.$.date.format"><option value="long">Long</option><option value="short">Short</option></select></label><label>Time zone (all scenes)<input data-path="time.timeZone" list="timezone-suggestions" aria-describedby="timezone-help" placeholder="Asia/Manila or UTC+8"><datalist id="timezone-suggestions"><option value="Asia/Manila">Philippines · UTC+8</option><option value="UTC"></option><option value="Asia/Tokyo"></option><option value="America/New_York"></option><option value="Europe/London"></option><option value="Australia/Sydney"></option></datalist></label><p class="hint" id="timezone-help">Philippines: Asia/Manila. Also accepts Manila, Philippines Manila, or UTC+8. Entries are saved as standard time-zone identifiers.</p><label>Locale (all scenes)<input data-path="time.locale" placeholder="en-US"></label><label class="toggle"><input type="checkbox" data-path="time.hour12">12-hour clock</label></details>
-<details><summary>Announcements & socials</summary><label class="toggle"><input type="checkbox" data-path="scenes.$.nextStream.enabled">Next-stream message</label><label>Next stream<textarea data-path="scenes.$.nextStream.text" rows="2" maxlength="320"></textarea></label><label class="toggle"><input type="checkbox" data-path="scenes.$.announcement.enabled">Announcement</label><label>Announcement text<textarea data-path="scenes.$.announcement.text" rows="2" maxlength="320"></textarea></label><label class="toggle"><input type="checkbox" data-path="scenes.$.social.enabled">Social handle / short link</label><label>Social text<input data-path="scenes.$.social.text" maxlength="320"></label></details>
+<fieldset>
+<legend>Caption</legend>
+<label class="toggle"><input type="checkbox" data-path="scenes.$.title.enabled">Title</label>
+<label>Title text<textarea data-path="scenes.$.title.text" rows="2" maxlength="160"></textarea></label>
+<label class="toggle"><input type="checkbox" data-path="scenes.$.subtitle.enabled">Subtitle</label>
+<label>Subtitle text<textarea data-path="scenes.$.subtitle.text" rows="2" maxlength="320"></textarea></label>
+</fieldset>
+<details>
+<summary>Timer</summary>
+<label class="toggle"><input type="checkbox" data-path="scenes.$.timer.enabled">Show timer</label>
+<label>Mode<select data-path="scenes.$.timer.mode"><option value="countdown">Countdown</option><option value="elapsed">Elapsed break time</option></select></label>
+<label>Countdown duration (seconds)<input type="number" min="1" max="86400" step="1" data-path="scenes.$.timer.durationSeconds"></label>
+<label>Label<input data-path="scenes.$.timer.label" maxlength="100"></label>
+<label>When countdown finishes<input data-path="scenes.$.timer.completeText" maxlength="160"></label><div class="timer-actions">
+<button data-timer="start">Start / restart</button>
+<button data-timer="pause">Pause</button>
+<button data-timer="resume">Resume</button>
+<button data-timer="reset">Reset</button></div>
+<p id="timer-status" class="hint"></p>
+<p class="hint">Timer controls operate on saved settings. Changing its mode or duration resets that scene's timer when saved.</p>
+</details>
+<details>
+<summary>Clock & date</summary>
+<label class="toggle"><input type="checkbox" data-path="scenes.$.clock.enabled">Show clock</label>
+<label class="toggle"><input type="checkbox" data-path="scenes.$.clock.showSeconds">Include seconds</label>
+<label class="toggle"><input type="checkbox" data-path="scenes.$.date.enabled">Show date</label>
+<label>Date style<select data-path="scenes.$.date.format"><option value="long">Long</option><option value="short">Short</option></select></label>
+<label>Time zone (all scenes)<input data-path="time.timeZone" list="timezone-suggestions" aria-describedby="timezone-help" placeholder="Asia/Manila or UTC+8"><datalist id="timezone-suggestions"><option value="Asia/Manila">Philippines · UTC+8</option><option value="UTC"></option><option value="Asia/Tokyo"></option><option value="America/New_York"></option><option value="Europe/London"></option><option value="Australia/Sydney"></option></datalist></label>
+<p class="hint" id="timezone-help">Philippines: Asia/Manila. Also accepts Manila, Philippines Manila, or UTC+8. Entries are saved as standard time-zone identifiers.</p>
+<label>Locale (all scenes)<input data-path="time.locale" placeholder="en-US"></label>
+<label class="toggle"><input type="checkbox" data-path="time.hour12">12-hour clock</label>
+</details>
+<details>
+<summary>Announcements & socials</summary>
+<label class="toggle"><input type="checkbox" data-path="scenes.$.nextStream.enabled">Next-stream message</label>
+<label>Next stream<textarea data-path="scenes.$.nextStream.text" rows="2" maxlength="320"></textarea></label>
+<label class="toggle"><input type="checkbox" data-path="scenes.$.announcement.enabled">Announcement</label>
+<label>Announcement text<textarea data-path="scenes.$.announcement.text" rows="2" maxlength="320"></textarea></label>
+<label class="toggle"><input type="checkbox" data-path="scenes.$.social.enabled">Social handle / short link</label>
+<label>Social text<input data-path="scenes.$.social.text" maxlength="320"></label>
+</details>
 </div>
+
 <div class="panel" id="panel-layout" role="tabpanel" aria-labelledby="tab-layout" hidden>
-<fieldset><legend>Typography & placement</legend><label>Design<select data-path="scenes.$.theme"><option value="meridian">Meridian — geometric / Jost</option><option value="plate">Plate — editorial / Spectral</option><option value="transit">Transit — geometric / orbital mark</option><option value="ephemeris">Ephemeris — editorial / measuring rule</option><option value="contact-sheet">Contact Sheet — bold / film marks</option></select></label><label class="toggle"><input type="checkbox" data-path="scenes.$.reactToAudio">React to OBS audio</label><p class="hint">Gently animates the title and any design accents using the selected OBS input. Requires audio to be enabled and connected in the Audio tab.</p><label>Caption anchor<select data-path="scenes.$.layout.preset"><option value="lower-center">Lower center</option><option value="lower-left">Lower left</option><option value="lower-right">Lower right</option><option value="upper-left">Upper left</option><option value="upper-right">Upper right</option></select></label><label>Title size (Full HD pixels)<input type="number" min="24" max="160" data-path="scenes.$.layout.titleSize"></label><label>Caption width (pixels)<input type="number" min="240" max="1728" data-path="scenes.$.layout.titleWidth"></label><div class="field-pair"><label>Horizontal offset<input type="number" min="-1728" max="1728" data-path="scenes.$.layout.offsetX"></label><label>Vertical offset<input type="number" min="-972" max="972" data-path="scenes.$.layout.offsetY"></label></div><p class="hint">Text wraps naturally. Overflow is flagged—not silently hidden or shrunk. Advanced CSS can move every module.</p></fieldset>
-<fieldset><legend>Ink (all scenes)</legend><div class="field-pair"><label>Primary ink<input type="color" data-path="appearance.ink"></label><label>Muted ink<input type="color" data-path="appearance.muted"></label></div><p class="hint">These colors affect the text and mic waterfall; the celestial rendering is independent.</p></fieldset><button id="reset-scene" class="quiet">Reset this scene to defaults</button>
+<fieldset>
+<legend>Typography</legend>
+<label>Collection<select data-path="scenes.$.theme"></select></label><div id="type-samples"></div>
+<label>Title size (Full HD pixels)<input type="number" min="24" max="160" data-path="scenes.$.layout.titleSize"></label>
+<label class="toggle"><input type="checkbox" data-path="scenes.$.reactToAudio">React to OBS audio</label>
+<p class="hint">Gently animates the title and any design accents using the selected OBS input. Requires audio to be enabled and connected in the Audio tab.</p>
+</fieldset>
+<fieldset>
+<legend>Ink (all scenes)</legend><div class="field-pair">
+<label>Primary ink<input type="color" data-path="appearance.ink"></label>
+<label>Muted ink<input type="color" data-path="appearance.muted"></label></div>
+<p class="hint">These colors affect text and sound visualizations; the celestial rendering is independent.</p>
+</fieldset>
 </div>
-<div class="panel" id="panel-css" role="tabpanel" aria-labelledby="tab-css" hidden>
-<p class="hint">Write your own CSS or ask an AI to style the documented hooks. CSS affects the text overlay only—not these controls or the artwork. External fonts/imports/URLs are blocked; bundled fonts work offline.</p><label>Stylesheet scope<select id="css-scope"><option value="scene">This scene (loaded last)</option><option value="global">All scenes</option></select></label><label>Custom CSS<textarea id="css-editor" class="code" spellcheck="false" rows="17" maxlength="32768" aria-describedby="css-help"></textarea></label><div class="field-pair"><button id="css-example">Insert example</button><button id="copy-css-guide">Copy AI brief</button></div><details id="css-help"><summary>Selectors & variables</summary><p class="hint"><code>.scene-root[data-scene]</code><br><code>#scene-title</code> · <code>#scene-subtitle</code><br><code>#scene-timer</code> · <code>#timer-value</code> · <code>#timer-label</code><br><code>#scene-clock</code> · <code>#scene-date</code><br><code>#scene-announcement</code> · <code>#scene-social</code> · <code>#scene-next-stream</code></p><p class="hint">Variables: <code>--ink</code>, <code>--muted</code>, <code>--title-size</code>, <code>--title-width</code>, <code>--module-size</code>, <code>--font-title</code>, <code>--font-body</code>, <code>--caption-x</code>, <code>--caption-y</code>, <code>--align</code>.</p></details>
+<div class="panel" id="panel-composition" role="tabpanel" aria-labelledby="tab-composition" hidden>
+<fieldset>
+<legend>Caption placement</legend>
+<label class="toggle"><input type="checkbox" id="move-mode">Drag caption in preview</label>
+<label>Caption anchor<select data-path="scenes.$.layout.preset"><option value="lower-center">Lower center</option><option value="lower-left">Lower left</option><option value="lower-right">Lower right</option><option value="upper-left">Upper left</option><option value="upper-right">Upper right</option></select></label>
+<label>Caption width (pixels)<input type="number" min="240" max="1728" data-path="scenes.$.layout.titleWidth"></label><div class="field-pair">
+<label>Horizontal offset<input type="number" min="-1728" max="1728" data-path="scenes.$.layout.offsetX"></label>
+<label>Vertical offset<input type="number" min="-972" max="972" data-path="scenes.$.layout.offsetY"></label></div>
+<label>Timer placement<select data-path="scenes.$.design.timer"></select></label>
+<button id="copy-layout">Copy type & layout to all scenes</button>
+</fieldset>
+<button id="reset-scene" class="quiet">Reset this scene to defaults</button>
+
+</div>
+<div class="panel" id="panel-art" role="tabpanel" aria-labelledby="tab-art" hidden>
+<fieldset>
+<legend>Ink & paper · all scenes</legend>
+<div id="swatches"></div>
+<p class="hint">A palette replaces both text colors and sets the illustration inks.</p>
+</fieldset>
+<fieldset>
+<legend>Illustration</legend>
+<label>Subject<select data-path="scenes.$.design.artwork"></select></label>
+<label>Print technique<select data-path="scenes.$.design.print"></select></label>
+<label>Grain size<input type="range" data-path="scenes.$.design.grain"></label>
+<label class="toggle"><input type="checkbox" data-path="scenes.$.design.enhanced">Refined lighting & composition</label>
+<label class="toggle"><input type="checkbox" data-path="scenes.$.design.paper">Paper texture</label>
+<div id="black-hole-options" hidden>
+<label class="toggle"><input type="checkbox" data-path="scenes.$.design.blackHoleScientific" aria-describedby="scientific-help">Scientific display</label>
+<p class="hint" id="scientific-help">Keep gravitational lensing, but remove the extra horizontal stretch, highlights and audio response. Orbital speed still sets playback.</p>
+</div>
+<label class="toggle"><input type="checkbox" data-path="scenes.$.design.cities">Night lights on Earth</label>
+</fieldset>
+<fieldset>
+<legend>Motion</legend>
+<label>Source entrance<select data-path="scenes.$.design.intro"></select></label>
+<label>Rendering profile<select data-path="scenes.$.design.quality"></select></label>
+<label>Orbital speed<input type="range" data-path="scenes.$.design.speed"></label>
+<label>Audio response<select data-path="scenes.$.design.reaction"></select></label>
+<p class="hint">Entrances play on source load. Use Replay to audition one. Homecoming settles to still after 12 seconds.</p>
+</fieldset>
 </div>
 <div class="panel" id="panel-audio" role="tabpanel" aria-labelledby="tab-audio" hidden>
-<fieldset><legend>3D ink-dot waterfalls (this scene)</legend><label class="toggle"><input type="checkbox" data-path="scenes.$.micWaterfall">Show mic wave</label><label class="toggle"><input type="checkbox" data-path="scenes.$.desktopWaterfall">Show desktop audio wave</label><p class="hint">Each wave shows about two seconds of loudness. Select the matching OBS mixer inputs below, then Save to OBS.</p></fieldset>
-<fieldset><legend>OBS audio (all scenes)</legend><p id="audio-status" class="hint" role="status">Connecting…</p><progress id="audio-level" max="1" value="0" aria-label="Smoothed audio level"></progress><label class="toggle"><input type="checkbox" data-path="audio.enabled">Enable OBS audio feed</label><label>Local OBS WebSocket<input data-path="audio.url" placeholder="ws://127.0.0.1:4455" spellcheck="false"></label><label>Mic / artwork input name or UUID<input data-path="audio.source" list="audio-inputs" placeholder="Blank = strongest active input"></label><label>Desktop audio input name or UUID<input data-path="audio.desktopSource" list="audio-inputs" placeholder="Desktop Audio"></label><datalist id="audio-inputs"></datalist><p id="audio-input-hint" class="hint" role="status"></p><label>Intensity<input type="range" min="0" max="1" step=".05" data-path="audio.strength"></label><p class="hint">Reads loudness/peaks—not frequency bands. No recording or OBS control requests. Audio settings take effect after Save.</p><label>OBS password (session only)<input id="audio-password" type="password" autocomplete="off"></label><button id="audio-connect">Reconnect / authenticate</button><p class="hint">Save settings first. Password is kept in server memory only, never exported. Alternatively set the server's OBS_PASSWORD environment variable.</p></fieldset>
+<label class="toggle"><input type="checkbox" id="demo">Simulate sound in preview</label>
+<fieldset>
+<legend>Sound illustration</legend>
+<label class="toggle"><input type="checkbox" data-path="scenes.$.micWaterfall">Show mic wave</label>
+<label class="toggle"><input type="checkbox" data-path="scenes.$.desktopWaterfall">Show desktop audio wave</label>
+<p class="hint">Each wave shows about two seconds of loudness. Select the matching OBS mixer inputs below, then Save to OBS.</p>
+</fieldset>
+<fieldset>
+<legend>Wave design</legend>
+<label>Technique<select data-path="scenes.$.design.wave"></select></label>
+<label>Placement<select data-path="scenes.$.design.placement"></select></label>
+<label>Scale<input type="range" data-path="scenes.$.design.waveSize"></label>
+<label>Perspective<input type="range" data-path="scenes.$.design.perspective"></label>
+<label>Density<input type="range" data-path="scenes.$.design.density"></label>
+<label>Microphone gain<input type="range" data-path="scenes.$.design.micGain"></label>
+<label>Desktop gain<input type="range" data-path="scenes.$.design.desktopGain"></label>
+<label class="toggle"><input type="checkbox" data-path="scenes.$.design.labels">Show labels</label>
+</fieldset>
+<fieldset>
+<legend>OBS audio (all scenes)</legend>
+<p id="audio-status" class="hint" role="status">Connecting…</p><progress id="audio-level" max="1" value="0" aria-label="Smoothed audio level"></progress>
+<label class="toggle"><input type="checkbox" data-path="audio.enabled">Enable OBS audio feed</label>
+<label>Local OBS WebSocket<input data-path="audio.url" placeholder="ws://127.0.0.1:4455" spellcheck="false"></label>
+<label>Mic / artwork input name or UUID<input data-path="audio.source" list="audio-inputs" placeholder="Blank = strongest active input"></label>
+<label>Desktop audio input name or UUID<input data-path="audio.desktopSource" list="audio-inputs" placeholder="Desktop Audio"></label><datalist id="audio-inputs"></datalist>
+<p id="audio-input-hint" class="hint" role="status"></p>
+<label>Intensity<input type="range" min="0" max="1" step=".05" data-path="audio.strength"></label>
+<p class="hint">Reads loudness/peaks—not frequency bands. No recording or OBS control requests. Audio settings take effect after Save.</p>
+<label>OBS password (session only)<input id="audio-password" type="password" autocomplete="off"></label>
+<button id="audio-connect">Reconnect / authenticate</button>
+<p class="hint">Save settings first. Password is kept in server memory only, never exported. Alternatively set the server's OBS_PASSWORD environment variable.</p>
+</fieldset>
 </div>
+<div class="panel" id="panel-css" role="tabpanel" aria-labelledby="tab-css" hidden>
+<p class="hint">Write your own CSS or ask an AI to style the documented hooks. CSS affects the text overlay only—not these controls or the artwork. External fonts/imports/URLs are blocked; bundled fonts work offline.</p>
+<label>Stylesheet scope<select id="css-scope"><option value="scene">This scene (loaded last)</option><option value="global">All scenes</option></select></label>
+<label>Custom CSS<textarea id="css-editor" class="code" spellcheck="false" rows="17" maxlength="32768" aria-describedby="css-help"></textarea></label><div class="field-pair">
+<button id="css-example">Insert example</button>
+<button id="copy-css-guide">Copy AI brief</button></div>
+<details id="css-help">
+<summary>Selectors & variables</summary>
+<p class="hint"><code>.scene-root[data-scene]</code><br><code>#scene-title</code> · <code>#scene-subtitle</code><br><code>#scene-timer</code> · <code>#timer-value</code> · <code>#timer-label</code><br><code>#scene-clock</code> · <code>#scene-date</code><br><code>#scene-announcement</code> · <code>#scene-social</code> · <code>#scene-next-stream</code> · <code>#audio-waterfalls</code> · <code>#mic-waterfall</code> · <code>#desktop-waterfall</code></p>
+<p class="hint">Variables: <code>--ink</code>, <code>--muted</code>, <code>--title-size</code>, <code>--title-width</code>, <code>--module-size</code>, <code>--font-title</code>, <code>--font-body</code>, <code>--caption-x</code>, <code>--caption-y</code>, <code>--align</code>.</p>
+</details>
+</div>
+
 </aside></div>
-<footer class="save-bar"><div><strong id="save-state">Loading settings…</strong><small id="revision-label"></small></div><div class="save-actions"><button id="revert">Reload saved</button><button id="save" class="primary" disabled>Save to OBS</button></div></footer>
-<script type="module" src="/js/config.mjs"></script></body></html>
+<footer class="save-bar"><div><strong id="save-state">Loading settings…</strong><small id="revision-label"></small></div><div class="save-actions">
+<button id="revert">Reload saved</button>
+<button id="save" class="primary" disabled>Save to OBS</button></div></footer>
+<dialog id="presets">
+  <form method="dialog">
+<button aria-label="Close library">×</button></form><h2>Preset library</h2>
+  <p class="hint">Apply an edition to all three scenes without replacing your text. Changes stay in preview until saved.</p>
+  <div id="editions"></div>
+  <h3>On this browser</h3>
+<p class="hint">The last configuration saved from this browser is backed up here. Snapshots include scene settings and CSS, not timers in progress or passwords. Export JSON to move one to another computer.</p>
+  <button id="restore-backup" hidden>Preview previous save</button>
+  <div id="preset-list"></div>
+  <form id="save-preset"><input required maxlength="48" aria-label="Preset name" placeholder="Preset name">
+<button>Save draft</button></form>
+  <p id="library-status" role="status"></p>
+</dialog>
+<script type="module" src="/js/config.mjs"></script>
+</body></html>

@@ -7,7 +7,7 @@ import {ConfigStore} from './store.mjs';
 import {AudioBridge} from './obs-bridge.mjs';
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const contentTypes = {'.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.txt': 'text/plain; charset=utf-8'};
-function dated(state) { return {...state, serverNow: Date.now()}; }
+
 function json(response, code, body) { response.writeHead(code, {'Content-Type': 'application/json; charset=utf-8'}); response.end(JSON.stringify(body)); }
 function securityHeaders(response) {
   response.setHeader('Cache-Control', 'no-store');
@@ -28,12 +28,32 @@ async function readJson(request) {
   catch { const error = new Error('Malformed JSON'); error.status = 400; throw error; }
 }
 export async function createApp({stateFile = path.join(projectRoot, '.local/state.json'), publicDir = path.join(projectRoot, 'public'), heartbeatMs = 15000, enableAudio = true, initialAudioEnabled = true} = {}) {
+  const instanceId = randomBytes(16).toString('hex');
+  const dated = state => ({...state, instanceId, serverNow: Date.now()});
   const publicRoot = await realpath(publicDir);
   const store = await new ConfigStore(stateFile).init({initialAudioEnabled}), token = randomBytes(32).toString('hex'), streams = new Set();
   const bridge = new AudioBridge({enabled: enableAudio});
+  // write(false) means the current message was accepted, not a broken socket.
+  // Retain only the latest settings and status while a slow client catches up.
+  const pending = new WeakMap();
+  function send(response, event, message) {
+    if (response.destroyed || response.writableEnded) return;
+    if (pending.has(response)) {
+      if (event !== 'audio') pending.get(response).set(event,message);
+      return;
+    }
+    if (!response.write(message)) {
+      const queue = new Map();
+      pending.set(response,queue);
+      response.once('drain', () => {
+        pending.delete(response);
+        for (const [key,value] of queue) send(response,key,value);
+      });
+    }
+  }
   const broadcast = (event, data) => {
     const message = 'event: ' + event + '\ndata: ' + JSON.stringify(data) + '\n\n';
-    for (const response of streams) if (!response.write(message)) response.destroy();
+    for (const response of streams) send(response,event,message);
   };
   const notify = snapshot => { bridge.configure(snapshot.config.audio); broadcast('state', dated(snapshot)); };
   store.on('change', notify); bridge.on('audio', data => broadcast('audio', data)); bridge.on('info', data => broadcast('audio-info', data));
@@ -51,7 +71,7 @@ export async function createApp({stateFile = path.join(projectRoot, '.local/stat
       if (request.method === 'GET' && url.pathname === '/api/state') { json(response, 200, dated(store.snapshot())); return; }
       if (request.method === 'GET' && url.pathname === '/api/events') {
         response.writeHead(200, {'Content-Type': 'text/event-stream', Connection: 'keep-alive'});
-        response.write('retry: 1500\n\nevent: state\ndata: ' + JSON.stringify(dated(store.snapshot())) + '\n\nevent: audio-info\ndata: ' + JSON.stringify(bridge.info) + '\n\n'); streams.add(response);
+        send(response,'state','retry: 1500\n\nevent: state\ndata: ' + JSON.stringify(dated(store.snapshot())) + '\n\nevent: audio-info\ndata: ' + JSON.stringify(bridge.info) + '\n\n'); streams.add(response);
         const heartbeat = setInterval(() => response.write(': keepalive\n\n'), heartbeatMs); heartbeat.unref();
         response.on('close', () => { clearInterval(heartbeat); streams.delete(response); }); return;
       }
@@ -61,6 +81,9 @@ export async function createApp({stateFile = path.join(projectRoot, '.local/stat
         if (candidate.length !== expected.length || !timingSafeEqual(candidate, expected)) { json(response, 403, {error: 'Local configuration token required'}); return; }
         const body = await readJson(request);
         if (!body || typeof body !== 'object' || Array.isArray(body)) { json(response, 400, {error: 'Expected an object'}); return; }
+        if (body.instanceId !== undefined && body.instanceId !== instanceId) {
+          json(response,409,{error:'Server restarted. Reload saved settings before applying changes.'}); return;
+        }
         if (url.pathname === '/api/audio/connect') {
           if (typeof body.password !== 'string' || body.password.length > 1000) { json(response, 400, {error: 'Expected a password string'}); return; }
           bridge.reconnect(body.password); json(response, 200, {status: 'CONNECTING TO OBS'}); return;
